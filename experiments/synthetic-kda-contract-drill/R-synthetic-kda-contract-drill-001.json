@@ -104,7 +104,7 @@
       "kind": "summary_report",
       "location_type": "repo_artifact",
       "location": "evidence/synthetic-kda-contract-drill-dryrun-transcript.md",
-      "sha256": "15dda593fd8817b9dfbbaa1809e3d13016b601f28667baa756ac98d309c84536",
+      "sha256": "9c539e4400f9d930db0d81663eab39ff486d59e0694211adadefee834e929e08",
       "read": true,
       "available": true,
       "note": "本轮全部命令、退出码与输出摘要的脱敏转录；机器绝对路径已替换为占位符"

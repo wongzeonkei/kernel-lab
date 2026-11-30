@@ -12,6 +12,30 @@ KDA（KernelPilot）契约层演练：实际命令、退出码、输出摘要与
 - 机器绝对路径与完整日志留在仓库外；此处用 `<KDA_ROOT>`、`<DRILL_WS>`、`<WS_FAIL>` 等
   逻辑占位符替代。
 
+## 契约怎么来的（为什么没有直接复用 KDA 的 fixture）
+
+KDA 自带的唯一无设备契约基线是 `tests/test_kernelpilot.py` 里的 `valid_task()`：
+
+```python
+"target": {"backend": "cuda", "device": "H100"},
+"correctness": {"command": "true"},
+"benchmark": {"command": "true"},
+```
+
+它是一个**单元测试 fixture**，用 `command: true` 来跑通路。有两处不能照搬：
+
+1. `backend: cuda` / `device: H100` 在本机（无 GPU、无 CUDA toolkit）是**冒充**。
+   如果直接复用，`validate` 的退出码 0 会被读成"CUDA 环境可用"，这与事实相反。
+   因此改成 `backend: cpu` / `device: cpu`——这是 KDA `task.schema.yaml` 允许的
+   自由字符串，不是篡改 schema。
+2. `command: true` 会让 `validate` 的 preflight 变成"永远通过"，等于把门禁调空。
+   本轮改用一条**真实执行并带断言**的 preflight：
+   `python -c "...print('dryrun-preflight', platform.system(), ...)"` 配
+   `expect_stdout_contains: dryrun-preflight`，再用命令 5 的反例证明这个断言真的会拦。
+
+也就是说：复用的是 **fixture 的字段形状**（KDA 认为一个合法契约最小要有哪些键），
+不是它的**取值**。取值必须与本机事实一致，否则就是伪造环境身份。
+
 ## 环境
 
 | 项 | 值 |
