@@ -6,7 +6,8 @@
         "blocked_by": [
           "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
           "镜像 tag 与 digest 未核实",
-          "本轮明确不连接 BI-V150 设备"
+          "本轮明确不连接 BI-V150 设备",
+          "本任务不再推进：corex5.0.1 转述路线已由 iluvatar-gso-corex440 接手（同一算子在 corex4.4.0 上的真机原始产物已入库，见 experiments/iluvatar-gso-corex440/）；本任务保留为历史转述位，baseline_ref、logical_env 与证据字段不改写"
         ],
         "correctness": "not_run",
         "device": "BI-V150",
@@ -54,6 +55,143 @@
         "status": "blocked",
         "task_id": "iluvatar-gather-sampler-output",
         "title": "Iluvatar BI-V150：gather_sampler_output 适配入口"
+      },
+      {
+        "backend": "iluvatar-corex",
+        "blocked_by": [
+          "FP64 通道首个可见偏差已定位到候选写入 0.0（round 2），但未区分 tl.load(float64) 返回 0 与 to(tl.float32) 返回 0；区分需要额外的最小 kernel 实验，超出 round 2 的只读边界",
+          "缺 vLLM 参考实现（ModuleNotFoundError: No module named 'vllm'），REFERENCE_KERNELS 为空 ⇒ Torch Latency 全为 N/A，没有同设备 baseline，加速比无法成立",
+          "修复落点未定：算子实现 src/flaggems_vllm/ops/batch_shard.py 位于公共 ops/ 且按 vendor 自适应（_HAS_LAYOUT / libtuner），不在 _iluvatar 后端目录内；改公共文件需先登记授权与调用方检查结论",
+          "平台 FP64 支持受限（生成输入时 torch 自身告警 ATen/native/cuda/Copy.cu:412 'Limited support for torch.double'），这是旁证不是结论，是否为平台限制尚未验证",
+          "accuracy 子进程退出码为 1，来源是与本算子无关的两个模块收集失败（test_fused_matmul_reduce_scatter、test_parallel_nsa），按边界未改测试未补依赖，因此该子进程不满足 correctness=pass 的退出码条件"
+        ],
+        "correctness": "fail",
+        "device": "BI-V150",
+        "evidence": [
+          {
+            "available": true,
+            "evidence_id": "ev-r18-transcript",
+            "kind": "summary_report",
+            "location": "evidence/iluvatar-gso-corex440-r18-optest-transcript.md",
+            "location_type": "repo_artifact",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-summary",
+            "kind": "summary_report",
+            "location": "受控归档 round18/summary.json（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-acc-stdout",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/accuracy_stdout.log（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-acc-stderr",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/accuracy_stderr.log（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-acc-result",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/accuracy_result.json（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-perf-stdout",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/performance_stdout.log（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-perf-stderr",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/performance_stderr.log（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r18-perf-result",
+            "kind": "raw_log",
+            "location": "受控归档 round18/gather_sampler_output/performance_result.json（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-001"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r19-transcript",
+            "kind": "summary_report",
+            "location": "evidence/iluvatar-gso-corex440-r19-fp64-probe.md",
+            "location_type": "repo_artifact",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-002"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r19-probe-log",
+            "kind": "raw_log",
+            "location": "受控归档 round19/probe.log（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-002"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r19-probe-src",
+            "kind": "raw_log",
+            "location": "受控归档 round19/probe.py（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-002"
+          },
+          {
+            "available": true,
+            "evidence_id": "ev-r19-report",
+            "kind": "summary_report",
+            "location": "受控归档 round19 诊断报告（本地证据档案，未入库）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-corex440-002"
+          }
+        ],
+        "kind": "adaptation",
+        "latest_decision": "blocked",
+        "latest_reason": "首个可见偏差已定位：输入回读逐位相等、独立期望与 case.expected 相等、执行前该槽位是哨兵 -123.0，而 run_candidate 之后变成 0.0，ids 通道 [23645, 6419] 正确、两块输出尾部 17 个哨兵未被破坏 —— 说明写入发生了（不是掩码未命中），写进去的是 0.0，范围收到候选的 float64 通道。但本轮只诊断不写补丁，尚未区分 tl.load(float64) 返回 0 与 to(tl.float32) 降位返回 0，故停在需要最小判别实验的边界。",
+        "latest_round": 2,
+        "latest_run": "R-iluvatar-gso-corex440-002",
+        "next_step": "round 3 只做一个决策：用三条极小 kernel 路径区分「tl.load 读 float64 返回 0」与「logprobs.to(tl.float32) 降位返回 0」（负对照：直接存常量 0.0）。判别实验、决定树、预算与授权需求见同目录 plan-r3.md。修复落点优先选 src/flaggems_vllm/runtime/backend/_iluvatar/ 的 vendor override；若判定必须改公共 src/flaggems_vllm/ops/batch_shard.py，先把该文件加入本任务 paths.allowed 并写明调用方检查结论，再动手。",
+        "operator": "gather_sampler_output",
+        "performance": "not_evaluated",
+        "record_class": "actual",
+        "rounds": 2,
+        "source_repo": "FlagGems-vllm",
+        "speedup": null,
+        "status": "blocked",
+        "task_id": "iluvatar-gso-corex440",
+        "title": "Iluvatar BI-V150 / COREX 4.4.0：gather_sampler_output 实机适配（optest 原始产物在案）"
       }
     ],
     "gla-chunked-forward": [
@@ -104,13 +242,13 @@
     ]
   },
   "stats": {
-    "runs_actual": 0,
+    "runs_actual": 2,
     "runs_historical": 2,
     "runs_synthetic": 2,
-    "runs_total": 4,
-    "tasks_real": 2,
+    "runs_total": 6,
+    "tasks_real": 3,
     "tasks_synthetic": 2,
-    "tasks_total": 4
+    "tasks_total": 5
   },
   "tasks": [
     {
@@ -118,7 +256,8 @@
       "blocked_by": [
         "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
         "镜像 tag 与 digest 未核实",
-        "本轮明确不连接 BI-V150 设备"
+        "本轮明确不连接 BI-V150 设备",
+        "本任务不再推进：corex5.0.1 转述路线已由 iluvatar-gso-corex440 接手（同一算子在 corex4.4.0 上的真机原始产物已入库，见 experiments/iluvatar-gso-corex440/）；本任务保留为历史转述位，baseline_ref、logical_env 与证据字段不改写"
       ],
       "correctness": "not_run",
       "device": "BI-V150",
@@ -166,6 +305,143 @@
       "status": "blocked",
       "task_id": "iluvatar-gather-sampler-output",
       "title": "Iluvatar BI-V150：gather_sampler_output 适配入口"
+    },
+    {
+      "backend": "iluvatar-corex",
+      "blocked_by": [
+        "FP64 通道首个可见偏差已定位到候选写入 0.0（round 2），但未区分 tl.load(float64) 返回 0 与 to(tl.float32) 返回 0；区分需要额外的最小 kernel 实验，超出 round 2 的只读边界",
+        "缺 vLLM 参考实现（ModuleNotFoundError: No module named 'vllm'），REFERENCE_KERNELS 为空 ⇒ Torch Latency 全为 N/A，没有同设备 baseline，加速比无法成立",
+        "修复落点未定：算子实现 src/flaggems_vllm/ops/batch_shard.py 位于公共 ops/ 且按 vendor 自适应（_HAS_LAYOUT / libtuner），不在 _iluvatar 后端目录内；改公共文件需先登记授权与调用方检查结论",
+        "平台 FP64 支持受限（生成输入时 torch 自身告警 ATen/native/cuda/Copy.cu:412 'Limited support for torch.double'），这是旁证不是结论，是否为平台限制尚未验证",
+        "accuracy 子进程退出码为 1，来源是与本算子无关的两个模块收集失败（test_fused_matmul_reduce_scatter、test_parallel_nsa），按边界未改测试未补依赖，因此该子进程不满足 correctness=pass 的退出码条件"
+      ],
+      "correctness": "fail",
+      "device": "BI-V150",
+      "evidence": [
+        {
+          "available": true,
+          "evidence_id": "ev-r18-transcript",
+          "kind": "summary_report",
+          "location": "evidence/iluvatar-gso-corex440-r18-optest-transcript.md",
+          "location_type": "repo_artifact",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-summary",
+          "kind": "summary_report",
+          "location": "受控归档 round18/summary.json（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-acc-stdout",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/accuracy_stdout.log（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-acc-stderr",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/accuracy_stderr.log（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-acc-result",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/accuracy_result.json（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-perf-stdout",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/performance_stdout.log（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-perf-stderr",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/performance_stderr.log（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r18-perf-result",
+          "kind": "raw_log",
+          "location": "受控归档 round18/gather_sampler_output/performance_result.json（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r19-transcript",
+          "kind": "summary_report",
+          "location": "evidence/iluvatar-gso-corex440-r19-fp64-probe.md",
+          "location_type": "repo_artifact",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-002"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r19-probe-log",
+          "kind": "raw_log",
+          "location": "受控归档 round19/probe.log（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-002"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r19-probe-src",
+          "kind": "raw_log",
+          "location": "受控归档 round19/probe.py（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-002"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-r19-report",
+          "kind": "summary_report",
+          "location": "受控归档 round19 诊断报告（本地证据档案，未入库）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-corex440-002"
+        }
+      ],
+      "kind": "adaptation",
+      "latest_decision": "blocked",
+      "latest_reason": "首个可见偏差已定位：输入回读逐位相等、独立期望与 case.expected 相等、执行前该槽位是哨兵 -123.0，而 run_candidate 之后变成 0.0，ids 通道 [23645, 6419] 正确、两块输出尾部 17 个哨兵未被破坏 —— 说明写入发生了（不是掩码未命中），写进去的是 0.0，范围收到候选的 float64 通道。但本轮只诊断不写补丁，尚未区分 tl.load(float64) 返回 0 与 to(tl.float32) 降位返回 0，故停在需要最小判别实验的边界。",
+      "latest_round": 2,
+      "latest_run": "R-iluvatar-gso-corex440-002",
+      "next_step": "round 3 只做一个决策：用三条极小 kernel 路径区分「tl.load 读 float64 返回 0」与「logprobs.to(tl.float32) 降位返回 0」（负对照：直接存常量 0.0）。判别实验、决定树、预算与授权需求见同目录 plan-r3.md。修复落点优先选 src/flaggems_vllm/runtime/backend/_iluvatar/ 的 vendor override；若判定必须改公共 src/flaggems_vllm/ops/batch_shard.py，先把该文件加入本任务 paths.allowed 并写明调用方检查结论，再动手。",
+      "operator": "gather_sampler_output",
+      "performance": "not_evaluated",
+      "record_class": "actual",
+      "rounds": 2,
+      "source_repo": "FlagGems-vllm",
+      "speedup": null,
+      "status": "blocked",
+      "task_id": "iluvatar-gso-corex440",
+      "title": "Iluvatar BI-V150 / COREX 4.4.0：gather_sampler_output 实机适配（optest 原始产物在案）"
     },
     {
       "backend": "enflame-gcu",

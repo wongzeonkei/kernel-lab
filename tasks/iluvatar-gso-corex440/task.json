@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "kind": "adaptation",
+  "title": "Iluvatar BI-V150 / COREX 4.4.0：gather_sampler_output 实机适配（optest 原始产物在案）",
+  "operator": {
+    "name": "gather_sampler_output",
+    "source_repo": "FlagGems-vllm",
+    "baseline_ref": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_ref": null,
+    "workdir_hint": "FlagGems-vllm 固定 checkout（容器内 <FG_REPO>，HEAD 即 operator.baseline_ref）；kernel-lab 只做台账，不存源码"
+  },
+  "target": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "language": "triton",
+    "logical_env": "corex 4.4.0（runtime 4.4.0 与 driver 4.4.0 一致，内核模块 version 亦为 4.4.0）；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2，digest 前缀 sha256:cbb57608；python 3.12.13 / torch 2.7.1 / triton 3.6.0（FlagTree 0.6.1+iluvatar3.6）；容器只映射 1 张 BI-V150、非特权、非全 /dev",
+    "device_access": "granted"
+  },
+  "semantics": "按 sampler 输出的 index 把 batch 内各序列被选中的 token id、rank 与 logprob 打包成连续张量（pack），并可反向解包（unpack）。不变量：被选中位置必须逐元素精确等于源张量对应元素；未选中/越界位置必须保持调用方给定的填充值；index 语义与 cu_seqlens（int32）边界不得改变；dtype 转换只允许在显式声明的精度通道内发生。",
+  "input_range": [
+    "scenario：dense / ragged / pad / truncate / strided（optest accuracy 与 benchmark 实际覆盖）",
+    "n-k-c 组合（实测覆盖）：1-1-1、7-3-7、31-7-21、129-7-21、513-15-65、32-8-6、128-8-21、512-4-257、512-4-1025、128-8-25(strided)",
+    "logprob 列数：1、6、7、21、65、257、1025",
+    "dtype：float16 / bfloat16 / float32（accuracy 与 benchmark 均通过）；float64（benchmark 退化用例失败，见 round 1）",
+    "with_nans：False（logprobs 通道在源码中固定只用 False）",
+    "device_count=1（容器只映射一张卡，运行时重编号为逻辑 0）"
+  ],
+  "reference": null,
+  "correctness_criteria": [
+    "官方 flagos-optest 的 accuracy 阶段：本算子选中用例 failed=0 且 errors=0，且该 pytest 子进程退出码为 0（子进程退出码非 0 时不得声明通过，即使失败来自其他模块）",
+    "官方 flagos-optest 的 benchmark 阶段：其内置 check_case（rtol=0, atol=0, equal_nan=True）对每个被选中的 dtype 全部通过",
+    "被选中位置逐元素精确相等，未选中位置保持填充哨兵值（-123），不得用容差放宽或 NaN 等价替代",
+    "不得通过过滤失败用例、跳过 float64、放宽容差、删减 scenario 或加生产 fallback 来达成通过"
+  ],
+  "paths": {
+    "allowed": [
+      "src/flaggems_vllm/runtime/backend/_iluvatar/"
+    ],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/",
+      "requirements.txt"
+    ]
+  },
+  "goal": {
+    "metric": "optest benchmark Gems Latency（候选 kernel 自身的单次调用延迟）",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "本轮没有同设备 baseline（vLLM 参考不可用、Torch Latency 列全为 N/A），故不设目标值；加速比在拿到同卡基线前保持 null。"
+  },
+  "budget": {
+    "max_rounds": 6,
+    "max_candidates": null,
+    "note": "round 1（optest 全量两阶段）与 round 2（fp64 单用例只读诊断）已用完；后续每轮只允许一个主要决策、一个设备进程。"
+  },
+  "stop_conditions": [
+    "两个 pytest 子进程都拿不到退出码（例如连接中断且无自落盘 summary.json）时，先确认容器内 flagos-optest/pytest 是否仍在运行，不重复启动",
+    "没有同设备、同口径基线时，停止一切加速比结论，也不用跨卡或历史数据替代",
+    "修复若必须触碰冻结路径（tests/、benchmark/、vLLM 参考实现）或公共 ops/batch_shard.py，先停并取得明确授权，不得自行放宽容差、跳过用例或改参考",
+    "单轮超出预算（15 分钟只读诊断 / 30 分钟一次 optest）即停，保留现场并记录未完成项"
+  ],
+  "status": "blocked",
+  "next_step": "round 3 只做一个决策：用三条极小 kernel 路径区分「tl.load 读 float64 返回 0」与「logprobs.to(tl.float32) 降位返回 0」（负对照：直接存常量 0.0）。判别实验、决定树、预算与授权需求见同目录 plan-r3.md。修复落点优先选 src/flaggems_vllm/runtime/backend/_iluvatar/ 的 vendor override；若判定必须改公共 src/flaggems_vllm/ops/batch_shard.py，先把该文件加入本任务 paths.allowed 并写明调用方检查结论，再动手。",
+  "blocked_by": [
+    "FP64 通道首个可见偏差已定位到候选写入 0.0（round 2），但未区分 tl.load(float64) 返回 0 与 to(tl.float32) 返回 0；区分需要额外的最小 kernel 实验，超出 round 2 的只读边界",
+    "缺 vLLM 参考实现（ModuleNotFoundError: No module named 'vllm'），REFERENCE_KERNELS 为空 ⇒ Torch Latency 全为 N/A，没有同设备 baseline，加速比无法成立",
+    "修复落点未定：算子实现 src/flaggems_vllm/ops/batch_shard.py 位于公共 ops/ 且按 vendor 自适应（_HAS_LAYOUT / libtuner），不在 _iluvatar 后端目录内；改公共文件需先登记授权与调用方检查结论",
+    "平台 FP64 支持受限（生成输入时 torch 自身告警 ATen/native/cuda/Copy.cu:412 'Limited support for torch.double'），这是旁证不是结论，是否为平台限制尚未验证",
+    "accuracy 子进程退出码为 1，来源是与本算子无关的两个模块收集失败（test_fused_matmul_reduce_scatter、test_parallel_nsa），按边界未改测试未补依赖，因此该子进程不满足 correctness=pass 的退出码条件"
+  ],
+  "provenance": {
+    "origin": "本机 2026-11-30 两轮真机执行的原始产物：官方 flagos-optest 的 RUN_DIR 七份文件（summary.json 与 gather_sampler_output/ 下 accuracy/performance 的 stdout/stderr/result.json）与 FP64 单用例探针日志；本地副本在证据档案 evidence_2026-11-27/round18、evidence_2026-11-27/round19",
+    "original_evidence_reviewed": true,
+    "notes": "本任务在 corex4.4.0 上重新建立，理由是既有任务 iluvatar-gather-sampler-output 为 corex5.0.1 的转述级记录（record_class=historical_report、无原始产物、device_access=none），其 record_class 必须与本任务的 run 一致，无法就地升级为 actual。旧任务的 baseline_ref=72e4f51… 与 target.logical_env 保持原值未改；本任务 baseline_ref 记录的是实际运行起点 117c053…，candidate_ref 为 null（两轮均未改任何算子代码）。"
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-001",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 1,
+  "started_at": "2026-11-30T17:46:27+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "在 COREX 4.4.0 + 单张 BI-V150 上，官方 flagos-optest 可以用一次调度把 gather_sampler_output 的 accuracy 与 benchmark 两个阶段都跑完；若失败，失败点会落在某个可判别的阶段（收集 / 编译 / launch / 结果比对），而不是笼统的“跑不起来”。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "env ILUVATAR_VISIBLE_DEVICES=0 CUDA_VISIBLE_DEVICES=0 python3 -c '<单卡初始化检查：device_count + uuid + name + (ones(8)+ones(8)).sum()>'",
+      "exit_code": 0,
+      "note": "≤60 s 的一次性初始化检查。判定口径：回读设备 UUID 与物理卡 6 一致 + 真实 kernel 算出 16.0，而不是只看 ixsmi 输出或 device_count=1。通过后设 VERIFIED_GPU=0（容器只映射一张卡，运行时重编号为逻辑 0；--gpus 0 是可见枚举下标，不是宿主物理卡号）。"
+    },
+    {
+      "role": "correctness",
+      "argv_text": "env PYTHONPATH=/opt/flagtree:<FG_REPO>/src /flagos/bin/flagos-optest <FG_REPO> --ops gather_sampler_output --stages all --gpus 0 --timeout 600 --dump-output --output-dir <RUN_DIR>",
+      "exit_code": 1,
+      "note": "唯一入口是官方 flagos-optest 0.1.0（未手写 pytest、未用 --quick、未加外部 --base-data、未删用例）。这里的退出码取自 summary.json 的 accuracy.exit_code=1，来源是与本算子无关的两个模块的收集失败（test_fused_matmul_reduce_scatter 缺 _SymmetricMemory、test_parallel_nsa 缺 einops），本算子选中 119 例 0 失败 0 错误。"
+    },
+    {
+      "role": "benchmark",
+      "argv_text": "env PYTHONPATH=/opt/flagtree:<FG_REPO>/src /flagos/bin/flagos-optest <FG_REPO> --ops gather_sampler_output --stages all --gpus 0 --timeout 600 --dump-output --output-dir <RUN_DIR>",
+      "exit_code": 1,
+      "note": "同一次调度里的 benchmark 子进程，退出码取自 summary.json 的 performance.exit_code=1：本算子 _pack_logprobs_kernel 的 float64 退化用例在 check_case(rtol=0, atol=0) 上精确比对失败，另有 2 个其他算子的 benchmark 模块收集失败（缺 vllm）。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / driver 4.4.0（内核模块 version 亦 4.4.0）；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（digest sha256:cbb57608…）；python 3.12.13 / torch 2.7.1 / triton 3.6.0 / FlagTree 0.6.1+iluvatar3.6 / flag_gems 5.3.5 / flaggems_vllm 0.0.0",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "单卡、非特权容器，只映射 /dev/iluvatar6 与 /dev/itrctl，未挂 /dev、未挂 docker socket、未挂宿主 corex。optest 0.1.0 原本缺失，从固定 checkout 7be01746 以 --no-deps 安装，另补 pytest 9.2.0 / distro 1.9.0。容器时钟为 UTC（summary.json 记 09:55:27），本记录 started_at 换算为 +08:00。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": 119,
+    "passed": 99,
+    "failed": 0,
+    "skipped": 20,
+    "errors": 0,
+    "note": "计数取自 optest summary.json 的 accuracy 段，即按 --ops 过滤后的本算子选中集（99+0+20+0=119）。整个 pytest 子进程的原始汇总行是 `99 passed, 35 skipped, 17522 deselected, 24 warnings, 2 errors in 282.11s`：多出的 15 个 skip 是采集期模块级跳过、不进选中集；2 个 errors 属于其他模块（缺 _SymmetricMemory / 缺 einops），不与本算子用例混计。benchmark 子进程的 1 failed / 3 passed / 15 skipped 另见 performance 与决策，未并入本字段。"
+  },
+  "performance": {
+    "metric": "optest benchmark 的 Gems Latency（候选 kernel 单次调用延迟）",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "kernel_only",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮确实拿到了候选自身延迟，但不构成可用测量集，故 candidate_value 保持 null：①同轮有一个用例在正确性校验阶段失败，benchmark 子进程退出码为 1；②日志未记录 warmup 次数、采样数与统计量（flag_gems libentry 因当前 Triton 后端不提供 replay benchmarker 而退回 event timing），口径不齐；③Torch Latency 与 Gems Speedup 全为 N/A，没有同设备 baseline。可作诊断的部分实测值：_pack_logprobs_kernel dense r512/c1025 ≈ 0.1328 ms、ragged r31/c7 ≈ 0.0050 ms、strided r128/c21 ≈ 0.0091 ms（另有一张 bf16 表，量级相同）。这些数字不得读成“适配完成”或加速比。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r18-transcript",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r18-optest-transcript.md",
+      "sha256": "1281e90dcbe3f12f2f43dcd0005d99365a415b19a38f53432012f5c1f74d32b1",
+      "read": true,
+      "available": true,
+      "note": "本轮命令、两阶段计数、首错堆栈、参考核缺失与证据哈希的脱敏转录；主机名/UUID/内网镜像仓库地址已移除"
+    },
+    {
+      "evidence_id": "ev-r18-summary",
+      "kind": "summary_report",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/summary.json（本地证据档案，未入库）",
+      "sha256": "c94174ff4c613e3ba59e27d4936aa5f6615edc71cf136c43a0d963daea793f7d",
+      "read": true,
+      "available": true,
+      "note": "optest 调度器自落盘的算子级汇总：accuracy total 119 / passed 99 / skipped 20 / failed 0，status Passed、exit_code 1；performance status Failed、exit_code 1、duration 246.52"
+    },
+    {
+      "evidence_id": "ev-r18-acc-stdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/accuracy_stdout.log（本地证据档案，未入库）",
+      "sha256": "bdde969d002ed381297f5d70363219520e808db262c90ac5328359bc0612cefe",
+      "read": true,
+      "available": true,
+      "note": "accuracy 子进程完整 pytest 输出，含 `99 passed, 35 skipped, 17522 deselected, 24 warnings, 2 errors in 282.11s` 与两条其他模块的收集错误原文"
+    },
+    {
+      "evidence_id": "ev-r18-acc-stderr",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/accuracy_stderr.log（本地证据档案，未入库）",
+      "sha256": "2b9d90c748e037a3fd9da70ed6870ae8230c60bad1dc4a125640caf12f8686bf",
+      "read": true,
+      "available": true,
+      "note": "accuracy 子进程 stderr（仅 246 B，无额外失败信息）"
+    },
+    {
+      "evidence_id": "ev-r18-acc-result",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/accuracy_result.json（本地证据档案，未入库）",
+      "sha256": "90a4149e0f6dba9ecd6fe7476d66309cad043b6cc97231da006390069dfecfde",
+      "read": true,
+      "available": true,
+      "note": "逐用例记录；含 16 例 test_gather_sampler_output_dataflow 因缺 vLLM 参考而 SKIPPED"
+    },
+    {
+      "evidence_id": "ev-r18-perf-stdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/performance_stdout.log（本地证据档案，未入库）",
+      "sha256": "c26439bda1c182eba9b3f35e1055a01a9ff233977d07d2ef2c7d90334d997a24",
+      "read": true,
+      "available": true,
+      "note": "benchmark 子进程完整输出：`1 failed, 3 passed, 15 skipped, 404 deselected, 6 warnings, 2 errors in 239.09s`、首错 assert_close 堆栈、两张延迟表（Torch Latency 与 Gems Speedup 全 N/A）"
+    },
+    {
+      "evidence_id": "ev-r18-perf-stderr",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/performance_stderr.log（本地证据档案，未入库）",
+      "sha256": "3d065877c23c1c56fe052e7d69953d586c4fe37c684b315d369c2648535eada3",
+      "read": true,
+      "available": true,
+      "note": "benchmark 子进程 stderr（254 B）"
+    },
+    {
+      "evidence_id": "ev-r18-perf-result",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round18/gather_sampler_output/performance_result.json（本地证据档案，未入库）",
+      "sha256": "d7d254eda82d3dbf8d952283909d03d9162bd6e2eda027f5de4a0eff89b206a5",
+      "read": true,
+      "available": true,
+      "note": "300 KB 逐用例性能明细；本轮未从中提取统计量，故 performance.statistic 保持 none"
+    }
+  ],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "accuracy 阶段本算子 119 例 0 失败（算子级 status=Passed），但 benchmark 阶段在 _pack_logprobs_kernel 的 float64 / n=k=c=1 / dense 退化用例上精确比对失败（abs 0.6832、rel 1.0），且缺 vLLM 参考导致 REFERENCE_KERNELS 为空、没有同设备基线。本轮未改任何代码，按冻结区与预算边界停在“失败已定位的阶段”并转入单用例诊断，不通过放宽容差或跳过 fp64 换取通过。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "三个维度独立判定。correctness=fail：accuracy 选中集 99/119 全过，但 benchmark 阶段的 check_case(rtol=0, atol=0) 在 fp64 上失败；且 accuracy 子进程退出码为 1（其他模块收集错误），按判据「退出码非 0 不得声明通过」也不能判 pass。performance=not_evaluated：有候选延迟但同轮存在失败用例、无同卡基线、warmup/采样数/统计量未记录。scope=within：本轮 implementation_paths 为空，未改 tests/、benchmark/、参考或依赖。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 在 BI-V150 / COREX 4.4.0 上真跑官方 flagos-optest 的原始产物（RUN_DIR 七份文件）；本轮逐份读取并复核，本地副本在受控证据档案 round18/",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 由 summary.json 的 timestamp（容器 UTC 09:55:27）减去 total_duration 0:09:00 得到并换算为 +08:00。与 round 2 同日、同镜像、同 checkout，两轮之间未改代码。"
+  }
+}

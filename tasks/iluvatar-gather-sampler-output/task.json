@@ -57,7 +57,8 @@
   "blocked_by": [
     "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
     "镜像 tag 与 digest 未核实",
-    "本轮明确不连接 BI-V150 设备"
+    "本轮明确不连接 BI-V150 设备",
+    "本任务不再推进：corex5.0.1 转述路线已由 iluvatar-gso-corex440 接手（同一算子在 corex4.4.0 上的真机原始产物已入库，见 experiments/iluvatar-gso-corex440/）；本任务保留为历史转述位，baseline_ref、logical_env 与证据字段不改写"
   ],
   "provenance": {
     "origin": "本地历史报告 evidence_2026-11-27/REPORT.md 及后续轮次报告（2026-11-27 ~ 2026-11-30），转述其结论",
