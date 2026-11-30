@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "task_id": "synthetic-kda-contract-drill",
+  "record_class": "synthetic",
+  "kind": "workflow_drill",
+  "title": "合成演练：KDA 契约层无设备演练（非算子成果）",
+  "operator": {
+    "name": "dryrun-toy-add",
+    "source_repo": "synthetic-fixture（仓库外临时工作区构造，不对应任何真实算子）",
+    "baseline_ref": null,
+    "candidate_ref": null,
+    "workdir_hint": "仓库外临时目录 <DRILL_WS>；不指向任何设备或远端主机"
+  },
+  "target": {
+    "backend": "cpu",
+    "device": "cpu",
+    "language": "python",
+    "logical_env": "synthetic-cpu-dryrun",
+    "device_access": "none"
+  },
+  "semantics": "只演练执行器（KDA/KernelPilot）的契约层入口：help、init、prompt、validate、strategy、verify。算子本体只是能让契约通过的最小载体（一维 float32 向量加法），不构成适配或优化对象。",
+  "input_range": [
+    "n = 1024（契约中声明的形状，只用于让契约自洽，本轮未测量）"
+  ],
+  "reference": "toy_add_reference.py（仓库外工作区内，人工对齐用，未入库）",
+  "correctness_criteria": [
+    "契约能通过 kernelpilot validate 的契约层校验（退出码为 0）",
+    "environment.preflight 实际执行，且其输出满足 expect_stdout_contains",
+    "不满足时 validate 必须以非零退出码拒绝，且不得回退为跳过 preflight"
+  ],
+  "paths": {
+    "allowed": [],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "schemas/",
+      "scripts/"
+    ]
+  },
+  "goal": {
+    "metric": "contract_gate_evidence",
+    "unit": null,
+    "direction": "maximize",
+    "target_ratio": null,
+    "note": "本任务的目标是拿到可复核的门禁证据，不是任何性能指标。"
+  },
+  "budget": {
+    "max_rounds": 1,
+    "max_candidates": null,
+    "note": "固定一轮，只做契约层演练"
+  },
+  "stop_conditions": [
+    "契约层入口全部跑过并留下退出码即停止",
+    "需要连接设备或调用模型 API 时立即停止，并记为阻塞"
+  ],
+  "status": "done",
+  "next_step": "无（合成演练，保留作为 KDA 集成的回归基线）；真正的端到端回填等有设备后进行",
+  "blocked_by": [
+    "端到端通路需要真实设备与真实算子：discover-tools / assess-tle / run / remote 本轮均未执行",
+    "optimize 子命令会调用模型 API，本轮明确禁止"
+  ],
+  "provenance": {
+    "origin": "仓库外临时工作区内的实际执行记录，脱敏后转录进 evidence/synthetic-kda-contract-drill-dryrun-transcript.md",
+    "original_evidence_reviewed": true,
+    "notes": "全部命令在本机 CPU 上实际执行，退出码为实测值；不含任何加速器结论。KDA 版本固定为 02dbebf7（已评估版本），远端 enflame 当前头为 eeb97bf，两者不同，详见 docs/kda-integration.md。"
+  }
+}

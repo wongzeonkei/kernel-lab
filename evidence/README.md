@@ -26,3 +26,14 @@
 ## 命名
 
 `<task_id>-<用途>.<ext>`，例如 `synthetic-toy-add-bench-note.md`。
+
+## 现有产物
+
+| 文件 | 说明 |
+| --- | --- |
+| `synthetic-toy-add-bench-note.md` | 合成样例：构造的计时数字与故意留下的口径缺口 |
+| `synthetic-kda-contract-drill-dryrun-transcript.md` | KDA 无设备演练实录：命令、退出码、输出摘要、两条受控失败 |
+| `synthetic-kda-contract-drill-skill-application.md` | 三项技能在本轮的实际应用：lab-plan / lab-debug / lab-verify 的输入输出与未验证项 |
+
+> 后两个文件里的机器绝对路径已替换为 `<KDA_ROOT>` / `<DRILL_WS>` / `<WS_FAIL>` 等占位符。
+> 完整日志留在仓库外，本仓库只存脱敏转录与其 `sha256`。
