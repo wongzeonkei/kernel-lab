@@ -171,6 +171,16 @@ def check_task(task: dict, where: str, report: Report) -> None:
             "record_class 为 synthetic 的任务，task_id 必须以 'synthetic-' 开头，避免被误读为真实成果",
         )
 
+    # 反向也拦：带 synthetic- 前缀的任务改成 actual / historical_report，
+    # 等于把演练洗成真实记录。名字与类别必须同时改，改名字时人要显式决定。
+    if str(task.get("task_id", "")).startswith("synthetic-") and task.get("record_class") != "synthetic":
+        report.error(
+            "synthetic-naming",
+            where,
+            f"task_id 以 'synthetic-' 开头，record_class 却是 {task.get('record_class')!r}；"
+            "演练记录不得就地升级为真实记录，请另建任务并给出真实证据",
+        )
+
     prov = task.get("provenance") or {}
     if task.get("record_class") == "actual" and prov.get("original_evidence_reviewed") is not True:
         report.error(
