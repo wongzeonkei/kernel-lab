@@ -27,9 +27,17 @@
 | `AGENTS.md` 约定 | 可用 | Codex / OpenCode 原生读取仓库根 `AGENTS.md`；本仓库用它承载规则引用 |
 | 项目级技能自动发现 | **未配置** | 不同 CLI 版本的技能目录约定不同，本轮**不猜参数**，也不改用户全局配置 |
 
-`opencode` 在本机检测到 v2.2.7，但项目级技能的目录与 frontmatter 约定未在本轮核实，
-因此不创建 `.opencode/` 或等效配置。要启用自动发现，须先查该版本的实际文档再落地，
-并在 `docs/workflow.md` 记录核实结论。
+本轮实际做过的核实：
+
+- 本机存在 `opencode v2.2.7`（`/d/npm-global/opencode`），`opencode --help` 只列出
+  `upgrade` / `uninstall` / `acp` / `api` 等子命令，**没有** skill 相关的子命令或参数，
+  也没有给出项目级技能目录的格式说明。
+- 本机**没有** `codex` 可执行文件，无法核实其技能发现格式。
+
+结论：在拿到具体版本的文档之前，不创建 `.opencode/`、`.codex/` 或等效配置；
+需要时由人把 `skills/<name>/SKILL.md` 显式指给 agent 读。这个"未验证"状态必须保留，
+不得在报告里写成"技能已能被 agent 自动发现"。
+
 
 ## frontmatter 约定
 
