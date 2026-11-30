@@ -202,19 +202,41 @@
 
 ## 许可证与署名
 
-| 项目 | 许可证 | 本仓库的义务 |
-| --- | --- | --- |
-| KDA | Apache-2.0 + CC-BY-4.0 | 未复制代码/文档正文；引用其概念并在 `docs/kda-integration.md` 标注来源与 commit |
-| Superpowers | MIT | 三个技能正文首段标注来源、版本、commit；未复制原文段落 |
-| HF kernels | Apache-2.0 | 未复制内容；仅参考目录组织 |
-| Atrex | Apache-2.0 + NOTICE | 未复制内容；仅参考概念 |
+| 项目 | 许可证（实测出处） | 本仓库的义务 | 是否已履行 |
+| --- | --- | --- | --- |
+| KDA | 双许可：源码 Apache-2.0 / 文档·技能·素材 CC-BY-4.0；`LICENSE` 首行版权主体为 **NVIDIA CORPORATION & AFFILIATES** | 未复制代码或文档正文；引用其概念时标注来源与 commit | 是：`docs/kda-integration.md`、`integrations/kda/version.json`、本文件均标注了仓库、分支与 commit |
+| Superpowers | MIT（`LICENSE`：`Copyright (c) 2025 Jesse Vincent`），commit `22f0b463e7a5e579904dd6211a520321035526f7`（v7.0.2） | 三个技能正文首段标注来源、版本、commit；不复制原文段落 | 是：见下方重合度实测 |
+| HF kernels | Apache-2.0 | 未复制内容；仅参考目录组织 | 是：无正文引入 |
+| Atrex | Apache-2.0 + NOTICE | 未复制内容；仅参考概念 | 是：无正文引入 |
 
-本仓库目前**没有**自己的 `LICENSE` 文件。在确定许可前，不要复制任何第三方正文。
+### 署名与实际复用是否一致（2026-11-30 实测）
+
+不只"写了署名"，还要核对**署名对应的东西真的存在、且没有多抄**：
+
+1. **被引用的技能确实存在于该 commit**：`skills/writing-plans/SKILL.md`（204 行）、
+   `skills/systematic-debugging/SKILL.md`（283 行）、
+   `skills/verification-before-completion/SKILL.md`（120 行）均在该 commit 下存在。
+2. **没有逐段复制**：把「本仓库技能」与「对应上游技能」都做词级归一化后求最长公共词序列，
+   结果分别是 **2 / 2 / 3 个词**，且内容就是上游技能自己的名字
+   （`writing plans`、`systematic debugging`、`verification before completion`）。
+   也就是说，除了技能名本身，没有成句的中文或英文原文重合。
+3. **KDA 的版权主体与本仓库记录的仓库地址不同**：`LICENSE` 写的是 NVIDIA，
+   而本仓库引用的是 `czy1101/kda` 的 `enflame` 分支（一个 fork）。
+   所以署名时必须同时写"上游版权 NVIDIA"和"本仓库实际读的 fork 与 commit"，
+   只写其中一个都不完整。
+
+### 本仓库自己的许可证
+
+本仓库目前**没有** `LICENSE` 文件。许可选择是项目所有者的决定，不由工具链代选。
+在确定许可前：不复制任何第三方正文，只做概念引用与指针。
+这一点**不阻塞**离线校验与流程演练。
 
 ## 尚未验证的能力
 
-1. 四个仓库的**运行行为**均未验证（只读代码与文档）。
+1. 四个仓库的**运行行为**：KDA 的契约层入口已在本机实测（见 `docs/kda-integration.md`），
+   设备侧入口仍未验证；Superpowers / HF kernels / Atrex 只有静态阅读，运行行为未验证。
 2. Superpowers 技能在真实 agent 会话中的加载与遵从度未验证。
 3. HF kernels 的技能是否真能被任何 CLI 自动发现，未验证。
 4. Atrex 的测量记录在真实设备上的一致性未验证。
-5. KDA 的执行器行为完全未验证（见 A 节）。
+5. KDA 的**设备侧**执行器行为完全未验证（`discover-tools` / `assess-tle` / `run` /
+   `remote` / `checkpoint` / `optimize`，见 A 节）。

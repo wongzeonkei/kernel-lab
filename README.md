@@ -11,15 +11,17 @@
 
 本仓库**不**做：算子实现、设备调度、模型调用、KDA 执行器替代品。
 
-## 状态（第一阶段）
+## 状态（第二阶段）
 
 | 能力 | 状态 |
 | --- | --- |
 | 目录、格式、校验器、索引器 | 已实现并在本机与 CI 跑通 |
 | 离线测试 | 已实现，见 `tests/` |
-| 三个项目技能 | 静态有效；**未**在真实 agent 会话中加载使用 |
+| 三个项目技能 | 文件与配置层已验证；**正文是否被 agent 加载未验证**；本轮为人工读取并应用，见 `skills/README.md` |
+| KDA 契约层入口（help / init / prompt / validate / strategy / verify） | 已在**无设备 CPU** 环境实测，含两条受控失败，见 `evidence/synthetic-kda-contract-drill-dryrun-transcript.md`。`validate` 通过只证明**所写契约合法且 CPU preflight 满足预期**，不代表验证了任何加速器环境 |
+| KDA 设备侧入口（discover-tools / assess-tle / run / remote / optimize） | 未执行 |
+| 端到端流程（候选 → 测量 → 记录） | **未验证**：本轮只完成契约层演练；`run`、`checkpoint`、测量结果回填均未验证。这些流程可以先用明确标为 CPU/synthetic 的样例继续检验，但能否跑通仍需实际执行证明；S60、天数等加速卡的正确性与性能验收必须在对应设备与环境完成 |
 | 设备执行（S60 / BI-V150 / H800） | 未接入 |
-| KDA 执行器集成 | 仅记录已核实版本与入口，未运行 |
 
 ## 权威数据与派生数据
 
@@ -54,9 +56,10 @@ python -m unittest discover -s tests -v
 
 ```
 AGENTS.md                    工程规则（人 + agent 都必须遵守）
+opencode.json                项目级配置：把 skills/ 指给 OpenCode（一份正文，不复制）
 docs/workflow.md             一轮实验的完整流程
 docs/reuse-audit.md          第三方复用评估（KDA / Superpowers / HF kernels / Atrex）
-docs/kda-integration.md      KDA 职责边界与集成现状
+docs/kda-integration.md      KDA 职责边界、三版本状态与实测入口
 integrations/                外部系统已核实的版本与入口
 schemas/                     JSON Schema（权威记录格式）
 templates/                   新建记录用的模板
@@ -66,6 +69,7 @@ evidence/                    证据产物与索引说明
 skills/                      三个项目技能
 scripts/validate_records.py  记录校验器
 scripts/build_index.py       索引生成器
+scripts/ci_summary.py        CI 摘要输出
 tests/                       离线测试
 reports/                     生成的索引与报告
 ```
@@ -74,5 +78,11 @@ reports/                     生成的索引与报告
 
 - 本仓库的记录格式**不是** KDA 的 `task.schema`，不能直接喂给 KernelPilot。
 - 技能是行为指导，**不是**程序级执行门；schema 检查也**不**验证自然语言结论。
+- "记录校验通过"**不**等于"设备验收通过"：`validate_records.py` 查的是记录内部自洽，
+  不接触任何硬件，也不复算性能。
+- "冻结路径检查通过"**不**等于"实际 diff 没越界"：它只比对**记录里声明的**
+  `implementation_paths`。要证明实际改动范围，得看 `git diff --stat` 与 PR 文件列表。
+- KDA 的路径约束是**运行后哈希比对 + checkpoint 恢复**，不是操作系统级阻止写入；
+  OpenCode 下没有文件系统沙箱。
 - CI 绿色只代表记录与工具检查通过，**不**代表任何硬件验收。
 - 本仓库为公开仓库：不放公司原始日志、连接信息、凭据或未授权材料。

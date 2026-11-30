@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "run_id": "R-synthetic-kda-contract-drill-001",
+  "task_id": "synthetic-kda-contract-drill",
+  "record_class": "synthetic",
+  "round": 1,
+  "started_at": "2026-11-30T15:40:00+08:00",
+  "source": {
+    "base_commit": "8717c79d202839b702ec0ecf121534964e5f9960",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": "main"
+  },
+  "hypothesis": "KDA 固定版本 02dbebf7 的契约层入口（help/init/prompt/validate/strategy/verify）能在无设备的 CPU 环境下执行；且 validate 的 environment.preflight 是真实门禁，不满足期望时会以非零退出码拒绝，不会退化为跳过。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py --help",
+      "exit_code": 0,
+      "note": "列出 11 个子命令；证明该版本在 Python 3.13.14 + PyYAML 6.0.4 下可运行"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py init <DRILL_WS>/ws1 --agent auto",
+      "exit_code": 0,
+      "note": "生成 .kernelpilot/task.yaml 与 AGENTS.md；生成物是未填写的 141 行模板"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py validate --workspace <DRILL_WS>/ws1",
+      "exit_code": 2,
+      "note": "受控失败：模板占位符导致 5 条契约错误；抛错前未执行 preflight（fail-closed）"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py validate --workspace <DRILL_WS>/ws2",
+      "exit_code": 0,
+      "note": "契约合法且 preflight 通过：输出 task contract and environment: valid"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py validate --workspace <WS_FAIL>",
+      "exit_code": 2,
+      "note": "受控失败：preflight 真实执行并回显 dryrun-preflight Windows AMD64 3，因期望字符串不匹配被拒"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py prompt --workspace <DRILL_WS>/ws2 --agent opencode",
+      "exit_code": 0,
+      "note": "渲染 42 行提示词到 stdout，无模型调用"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py strategy --workspace <DRILL_WS>/ws2",
+      "exit_code": 0,
+      "note": "route=benchmark_only，backend_profile=null，selected_profiler=null"
+    },
+    {
+      "role": "other",
+      "argv_text": "kernelpilot.py verify --workspace <DRILL_WS>/ws2",
+      "exit_code": 2,
+      "note": "证据门拒绝：缺 7 个 KDA 约定证据文件（docs/draft.md 等）"
+    }
+  ],
+  "environment": {
+    "backend": "cpu",
+    "device": "cpu",
+    "logical_env": "synthetic-cpu-dryrun",
+    "os": "Windows（Git Bash 提供 bash）",
+    "notes": "未连接任何加速器或远端主机；未配置 SSH 密钥；未发起模型 API 调用。KDA checkout 为只读使用，git status 干净。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "本轮没有运行被演练工作区的测试套件；也没有声明任何正确性结论。kernel-lab 自身的离线单测结果不属于本轮演练，见 PR 说明。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": "本轮没有任何性能测量。这些字段只是满足 schema 必填项，取值表示未测量，不是 0，也不得被读成任何加速器结论。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-kda-dryrun-transcript",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/synthetic-kda-contract-drill-dryrun-transcript.md",
+      "sha256": "9c539e4400f9d930db0d81663eab39ff486d59e0694211adadefee834e929e08",
+      "read": true,
+      "available": true,
+      "note": "本轮全部命令、退出码与输出摘要的脱敏转录；机器绝对路径已替换为占位符"
+    },
+    {
+      "evidence_id": "ev-kda-skill-application",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/synthetic-kda-contract-drill-skill-application.md",
+      "sha256": "21b9e7195836452983f85a997db47972cee5b6e51da375e97fd674e36646fcff",
+      "read": true,
+      "available": true,
+      "note": "lab-plan / lab-debug / lab-verify 三项技能在本轮的实际应用记录：输入、输出、被证伪的假设、未验证项"
+    },
+    {
+      "evidence_id": "ev-kda-evaluated-commit",
+      "kind": "summary_report",
+      "location_type": "external_ref",
+      "location": "github.com/czy1101/kda@02dbebf740526f957e1be2581d3538bfab506f67 (branch enflame)",
+      "sha256": null,
+      "read": true,
+      "available": true,
+      "note": "已评估固定版本；与远端 enflame 当前头 eeb97bf 不同，见 integrations/kda/version.json"
+    },
+    {
+      "evidence_id": "ev-kda-device-run",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "本轮明确不连设备，没有任何设备侧运行记录；discover-tools / assess-tle / run / remote 均未执行"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "stop",
+    "reason": "契约层可执行部分全部跑过并留证，同时拿到两条可复核的受控失败；端到端通路需要真实设备与真实算子，按预算停止，不扩展 KDA。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "正确性未验证（未运行被演练工作区的测试）；性能未评估（无测量）；修改范围：KDA checkout 与 kernel-lab 既有文件均未被修改，新增内容只有本条记录、任务记录与证据文件。"
+  },
+  "provenance": {
+    "origin": "仓库外临时工作区内的实际执行，转录进 evidence/synthetic-kda-contract-drill-dryrun-transcript.md",
+    "original_evidence_reviewed": true,
+    "notes": "记录类别为 synthetic：它是流程演练，不是算子适配或优化成果，索引中单独成节且不计入成果统计。KDA 字段映射差异：本轮没有生成 runs/benchmark.csv、runs/candidates.jsonl、runs/run-result.json，因此 performance 与 tests 全部保持 null，不凭空填值；KDA 侧的 execution / environment / benchmark / stop 在台账侧无对应字段，也不反向编造。完整映射表与差异说明见 docs/kda-integration.md。"
+  }
+}

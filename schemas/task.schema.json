@@ -37,7 +37,8 @@
       "description": "任务本身的证据基线类别。synthetic 任务的 task_id 必须以 synthetic- 开头。"
     },
     "kind": {
-      "enum": ["adaptation", "optimization"]
+      "enum": ["adaptation", "optimization", "workflow_drill"],
+      "description": "工作类型。workflow_drill 表示本轮不针对具体算子做适配或优化，只演练执行器契约/工具链，不得作为适配或优化成果计入。"
     },
     "title": {
       "type": "string",

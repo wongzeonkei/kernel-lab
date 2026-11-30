@@ -106,11 +106,11 @@
   "stats": {
     "runs_actual": 0,
     "runs_historical": 2,
-    "runs_synthetic": 1,
-    "runs_total": 3,
+    "runs_synthetic": 2,
+    "runs_total": 4,
     "tasks_real": 2,
-    "tasks_synthetic": 1,
-    "tasks_total": 3
+    "tasks_synthetic": 2,
+    "tasks_total": 4
   },
   "tasks": [
     {
@@ -210,6 +210,68 @@
       "status": "planned",
       "task_id": "s60-gla-historical",
       "title": "S60 GLA 历史优化案例入口（待导入原始报告）"
+    },
+    {
+      "backend": "cpu",
+      "blocked_by": [
+        "端到端通路需要真实设备与真实算子：discover-tools / assess-tle / run / remote 本轮均未执行",
+        "optimize 子命令会调用模型 API，本轮明确禁止"
+      ],
+      "correctness": "not_run",
+      "device": "cpu",
+      "evidence": [
+        {
+          "available": true,
+          "evidence_id": "ev-kda-dryrun-transcript",
+          "kind": "summary_report",
+          "location": "evidence/synthetic-kda-contract-drill-dryrun-transcript.md",
+          "location_type": "repo_artifact",
+          "read": true,
+          "run_id": "R-synthetic-kda-contract-drill-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-kda-skill-application",
+          "kind": "summary_report",
+          "location": "evidence/synthetic-kda-contract-drill-skill-application.md",
+          "location_type": "repo_artifact",
+          "read": true,
+          "run_id": "R-synthetic-kda-contract-drill-001"
+        },
+        {
+          "available": true,
+          "evidence_id": "ev-kda-evaluated-commit",
+          "kind": "summary_report",
+          "location": "github.com/czy1101/kda@02dbebf740526f957e1be2581d3538bfab506f67 (branch enflame)",
+          "location_type": "external_ref",
+          "read": true,
+          "run_id": "R-synthetic-kda-contract-drill-001"
+        },
+        {
+          "available": false,
+          "evidence_id": "ev-kda-device-run",
+          "kind": "absent",
+          "location": null,
+          "location_type": "none",
+          "read": false,
+          "run_id": "R-synthetic-kda-contract-drill-001"
+        }
+      ],
+      "kind": "workflow_drill",
+      "latest_decision": "stop",
+      "latest_reason": "契约层可执行部分全部跑过并留证，同时拿到两条可复核的受控失败；端到端通路需要真实设备与真实算子，按预算停止，不扩展 KDA。",
+      "latest_round": 1,
+      "latest_run": "R-synthetic-kda-contract-drill-001",
+      "next_step": "无（合成演练，保留作为 KDA 集成的回归基线）；真正的端到端回填等有设备后进行",
+      "operator": "dryrun-toy-add",
+      "performance": "not_evaluated",
+      "record_class": "synthetic",
+      "rounds": 1,
+      "source_repo": "synthetic-fixture（仓库外临时工作区构造，不对应任何真实算子）",
+      "speedup": null,
+      "status": "done",
+      "task_id": "synthetic-kda-contract-drill",
+      "title": "合成演练：KDA 契约层无设备演练（非算子成果）"
     },
     {
       "backend": "cpu",

@@ -359,5 +359,70 @@ class TestSafety(BaseCase):
             self.assertFalse((root / "pwned2.txt").exists(), "校验器执行了记录中的命令")
 
 
+DRILL_TASK = "synthetic-kda-contract-drill"
+DRILL_RUN = (DRILL_TASK, "R-synthetic-kda-contract-drill-001")
+
+
+class TestWorkflowDrillKind(BaseCase):
+    """kind=workflow_drill 是第二阶段新增的第三类工作类型。
+
+    它只表示"本轮演练执行器/工具链，不是算子适配或优化"，
+    因此必须：schema 接受它、不因它放宽任何门禁、索引里仍算 synthetic。
+    """
+
+    def test_drill_records_pass_validation(self) -> None:
+        records = clone(load_records())
+        self.assertEqual(records[0][DRILL_TASK]["kind"], "workflow_drill")
+        with Sandbox(records) as sb:
+            rc, out = sb.validate()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("0 error", out)
+
+    def test_unknown_kind_is_rejected(self) -> None:
+        def mutate(tasks, runs):
+            tasks[DRILL_TASK]["kind"] = "benchmark_demo"
+
+        with sandbox_with(mutate) as sb:
+            rc, out = sb.validate()
+        self.assertEqual(rc, 1)
+        self.assertHasCode(out, "schema")
+        self.assertIn("kind", out)
+
+    def test_drill_kind_does_not_relax_performance_gate(self) -> None:
+        """换 kind 不能变成"可以报没有证据的性能数字"。"""
+
+        def mutate(tasks, runs):
+            run = runs[DRILL_RUN]
+            run["performance"].update(
+                {
+                    "metric": "latency",
+                    "metric_kind": "latency",
+                    "unit": "ms",
+                    "scope": "kernel_only",
+                    "statistic": "median",
+                    "warmup": 5,
+                    "samples": 20,
+                    "candidate_value": 0.98,
+                }
+            )
+
+        with sandbox_with(mutate) as sb:
+            rc, out = sb.validate()
+        self.assertEqual(rc, 1)
+        self.assertHasCode(out, "measurement-without-command")
+
+    def test_drill_kind_does_not_reclassify_as_actual(self) -> None:
+        """把 kind 改掉不能把 synthetic 洗成 actual。"""
+
+        def mutate(tasks, runs):
+            tasks[DRILL_TASK]["record_class"] = "actual"
+            runs[DRILL_RUN]["record_class"] = "actual"
+
+        with sandbox_with(mutate) as sb:
+            rc, out = sb.validate()
+        self.assertEqual(rc, 1)
+        self.assertHasCode(out, "synthetic-naming")
+
+
 if __name__ == "__main__":
     unittest.main()
