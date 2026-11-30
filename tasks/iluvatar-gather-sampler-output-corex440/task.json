@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "task_id": "iluvatar-gather-sampler-output-corex440",
+  "record_class": "actual",
+  "kind": "adaptation",
+  "title": "Iluvatar BI-V150 · COREX 4.4.0 · gather_sampler_output",
+  "operator": {
+    "name": "gather_sampler_output",
+    "source_repo": "flagos-ai/FlagGems-vllm",
+    "baseline_ref": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_ref": null,
+    "workdir_hint": "FlagGems-vllm 的独立 detached worktree。诊断程序与原始产物放在算子源码树外。"
+  },
+  "target": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "language": "triton",
+    "logical_env": "biv150-corex440（驱动和运行时 4.4.0，镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2）",
+    "device_access": "none"
+  },
+  "semantics": "按请求的采样索引和累计行边界打包、收集并解包 token ID、rank 与 logprob。保留有效行的次序、索引、输出 dtype、stride、padding 与未写区域的语义。",
+  "input_range": [
+    "首个诊断用例：_pack_logprobs_kernel，dense，n=k=c=1，源 logprob 为 float64，目标 logprob 为 float32，ID 和 rank 为 int64，累计行边界为 int32。",
+    "后续官方验收覆盖原有 token 与 logprob 的组合，包括 dense、ragged、pad、truncate、strided 与原有 dtype 及安全边界。"
+  ],
+  "reference": "FlagGems-vllm 的 benchmark/test_batch_shard.py 在计时前生成 CPU 期望。vLLM batch_shard 同卡参考及数据流交叉校验在 round18 不可用。",
+  "correctness_criteria": [
+    "官方入口为 /flagos/bin/flagos-optest。记录目标算子带内用例的结果以及子进程退出码，说明收集错误和跳过用例各自的范围。",
+    "独立探针沿用 benchmark 的 rtol=0、atol=0、equal_nan=True。校验有效行、整数 ID/rank 与尾部哨兵。完整验收还需覆盖此次因 vLLM 缺失而未执行的数据流校验。",
+    "性能验收要求正确性通过、同环境同卡参考可用以及计时口径齐全。"
+  ],
+  "paths": {
+    "allowed": [],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      "conftest.py",
+      "pytest.ini",
+      ".github/workflows/",
+      "pyproject.toml",
+      "requirements.txt"
+    ]
+  },
+  "goal": {
+    "metric": "kernel latency",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "先定位 float64 预校验偏差，之后才使用同设备同口径参考进行性能验收。"
+  },
+  "budget": {
+    "max_rounds": 3,
+    "max_candidates": null,
+    "note": "已回填 round18 与 round19。下一轮限一次树外位型/typed 路径诊断，候选补丁 0、profile 0，单卡单进程，180 秒探针、15 分钟总窗口。"
+  },
+  "stop_conditions": [
+    "拿到可区分输入/期望与输出路径的证据，或在固定环境下未复现原异常时停止。",
+    "连接、容器或设备映射不成立，出现新异常，或预算耗尽时停止，归档原始输出并报告阻塞。",
+    "涉及更改公共文件、依赖、驱动或生产实现时，在提出依据与范围并获得授权前停止。"
+  ],
+  "status": "blocked",
+  "next_step": "重新核对连接、容器与设备映射后，用一个树外最小诊断 kernel 区分原始 64 位搬运、typed load/cast 及输出回读。计划见 evidence/iluvatar-gather-sampler-output-corex440-round19.md。",
+  "blocked_by": [
+    "round19 已复现活动槽从 -123.0 变为 0.0，输入/期望数值正确。仍缺原始位型、实际调优配置、编译与 launch 证据。",
+    "vLLM 未安装，官方数据流交叉校验与同卡性能参考缺失。"
+  ],
+  "provenance": {
+    "origin": "round18 官方 optest 的机器汇总与 stdout，以及 round19 原始诊断日志、脚本与执行报告。",
+    "original_evidence_reviewed": true,
+    "notes": "关联历史任务 iluvatar-gather-sampler-output 和 R-iluvatar-gso-001。历史 base_commit 72e4f51ecfac183ba30775017ecdbc8d52691286 保留；COREX 4.4.0 实跑基线为 117c053，尚无适配候选。独立建账用以匹配 task/run 的 record_class 约束及区分环境。接入轮设备授权为 none，先前运行的设备映射单列在 run 记录。"
+  }
+}
