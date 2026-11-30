@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "task_id": "replace-with-dir-name",
+  "record_class": "actual",
+  "kind": "adaptation",
+  "title": "<一句话任务标题>",
+  "operator": {
+    "name": "<算子名>",
+    "source_repo": "<仓库标识；未核实写 待核实>",
+    "baseline_ref": null,
+    "candidate_ref": null,
+    "workdir_hint": null
+  },
+  "target": {
+    "backend": "<enflame-gcu | iluvatar-corex | cuda | ...>",
+    "device": "<S60 | BI-V150 | H800 | ...>",
+    "language": "<triton | cuda | tle | ...>",
+    "logical_env": null,
+    "device_access": "none"
+  },
+  "semantics": "<算子语义与不变量；适配不得改变它>",
+  "input_range": [
+    "<必须覆盖的形状或输入族>"
+  ],
+  "reference": null,
+  "correctness_criteria": [
+    "<可判定的正确性判据>"
+  ],
+  "paths": {
+    "allowed": [
+      "<允许修改的仓库相对路径前缀>"
+    ],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/"
+    ]
+  },
+  "goal": {
+    "metric": "latency",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "<目标未定时写 null 并说明>"
+  },
+  "budget": {
+    "max_rounds": 3,
+    "max_candidates": null,
+    "note": ""
+  },
+  "stop_conditions": [
+    "<什么情况停>"
+  ],
+  "status": "planned",
+  "next_step": "<下一步具体动作>",
+  "blocked_by": [],
+  "provenance": {
+    "origin": "<材料来源>",
+    "original_evidence_reviewed": false,
+    "notes": ""
+  }
+}

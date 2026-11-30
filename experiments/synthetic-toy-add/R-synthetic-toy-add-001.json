@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "run_id": "R-synthetic-toy-add-001",
+  "task_id": "synthetic-toy-add",
+  "record_class": "synthetic",
+  "round": 1,
+  "started_at": "2026-11-30T14:30:00+08:00",
+  "source": {
+    "base_commit": null,
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "合成样例：把循环改成切片相加后，单次调用延迟应低于朴素循环基线。",
+  "changes": [
+    "合成示例：toy_add_kernel.py 中把逐元素 Python 循环替换为向量化切片"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "python -m unittest discover -s tests -p 'test_toy_add*.py'",
+      "exit_code": 0,
+      "note": "合成命令文本，仅为格式演示；实际从未执行"
+    },
+    {
+      "role": "benchmark",
+      "argv_text": "python bench_toy_add.py --n 1024 --warmup 5 --repeat 20",
+      "exit_code": 0,
+      "note": "合成命令文本，仅为格式演示；实际从未执行"
+    }
+  ],
+  "environment": {
+    "backend": "cpu",
+    "device": "CPU",
+    "logical_env": "synthetic",
+    "os": "synthetic",
+    "notes": "全部为构造值"
+  },
+  "implementation_paths": [
+    "toy_add_kernel.py"
+  ],
+  "tests": {
+    "collected": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "note": "构造计数，用于验证 passed+failed+skipped+errors==collected 的自洽检查"
+  },
+  "performance": {
+    "metric": "latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "kernel_only",
+    "statistic": "median",
+    "direction": "minimize",
+    "warmup": 5,
+    "samples": 20,
+    "baseline_available": true,
+    "baseline_name": "naive-loop",
+    "candidate_value": 0.982,
+    "baseline_value": 1.0,
+    "speedup": 1.01833,
+    "reduction_pct": 1.8,
+    "baseline_device": "CPU",
+    "candidate_device": "CPU",
+    "notes": "构造值：speedup = 1.000 / 0.982，reduction = (1.000-0.982)/1.000*100；波动未记录，见 evidence 说明"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-toy-add-note",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/synthetic-toy-add-bench-note.md",
+      "sha256": "47f75422aead1d85b4f1fc108adcbc607ecbce2e7c3fd7f440425ca1ca8ae6a3",
+      "read": true,
+      "available": true,
+      "note": "仓库内示例文件，校验器会核对哈希"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "keep",
+    "reason": "构造样例：格式完整、计数自洽、算术正确，因此保留作为回归 fixture。"
+  },
+  "verification": {
+    "correctness": "pass",
+    "performance": "accepted",
+    "scope": "within",
+    "notes": "仅代表本合成 fixture 自洽，不代表任何真实算子结果"
+  },
+  "provenance": {
+    "origin": "仓库内构造的合成 fixture",
+    "original_evidence_reviewed": true,
+    "notes": "所有数字均为构造值；引用者必须同时引用 record_class=synthetic"
+  }
+}

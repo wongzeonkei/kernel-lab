@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wongzeonkei/kernel-lab/schemas/task.schema.json",
+  "title": "kernel-lab task record",
+  "description": "任务台账记录。描述一个算子 x 加速器组合要做什么、边界在哪、当前状态。它不是 KDA 的可执行 task.schema。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "record_class",
+    "kind",
+    "title",
+    "operator",
+    "target",
+    "semantics",
+    "correctness_criteria",
+    "paths",
+    "goal",
+    "budget",
+    "stop_conditions",
+    "status",
+    "next_step",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+      "description": "全局唯一，等于 tasks/ 下的目录名。"
+    },
+    "record_class": {
+      "enum": ["actual", "historical_report", "synthetic"],
+      "description": "任务本身的证据基线类别。synthetic 任务的 task_id 必须以 synthetic- 开头。"
+    },
+    "kind": {
+      "enum": ["adaptation", "optimization"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "source_repo"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_repo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "算子所在仓库标识，例如 FlagGems-vllm。"
+        },
+        "baseline_ref": {
+          "type": ["string", "null"],
+          "description": "基线 commit / tag；未核实写 null。"
+        },
+        "candidate_ref": {
+          "type": ["string", "null"],
+          "description": "候选 commit / 分支；未核实写 null。"
+        },
+        "workdir_hint": {
+          "type": ["string", "null"],
+          "description": "算子独立工作区的逻辑说明（不要写含凭据的绝对路径）。"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "device", "language", "device_access"],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "minLength": 1,
+          "description": "后端标识，例如 enflame-gcu、iluvatar-corex、cuda。"
+        },
+        "device": {
+          "type": "string",
+          "minLength": 1,
+          "description": "卡型，例如 S60、BI-V150、H800。"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "description": "kernel 语言，例如 triton、cuda、tle。"
+        },
+        "logical_env": {
+          "type": ["string", "null"],
+          "description": "逻辑环境身份（如 cuda/驱动/镜像 tag），禁止写凭据。"
+        },
+        "device_access": {
+          "enum": ["none", "planned", "granted"],
+          "description": "本轮是否获准连接设备。none 表示明确不连。"
+        }
+      }
+    },
+    "semantics": {
+      "type": "string",
+      "minLength": 10,
+      "description": "算子语义与不变量的说明。适配必须保持它不变。"
+    },
+    "input_range": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "必须覆盖的输入范围 / 形状族。"
+    },
+    "reference": {
+      "type": ["string", "null"],
+      "description": "参考实现位置（仓库相对路径或公开标识）。"
+    },
+    "correctness_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "正确性判据。必须可判定，不能写“基本正确”。"
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "frozen"],
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "允许修改的路径前缀（仓库相对）。空数组表示尚未确定。"
+        },
+        "frozen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "冻结路径前缀：公共 tests、benchmark、参考、CI、依赖。"
+        }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "direction"],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": ["string", "null"]
+        },
+        "direction": {
+          "enum": ["minimize", "maximize"]
+        },
+        "target_ratio": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "相对基线的目标比值，例如 0.95 表示相对基线好 5%。未设定写 null。"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_rounds"],
+      "properties": {
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_candidates": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "stop_conditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": ["planned", "in_progress", "blocked", "stopped", "done"]
+    },
+    "next_step": {
+      "type": "string",
+      "minLength": 3
+    },
+    "blocked_by": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "original_evidence_reviewed"],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "minLength": 3,
+          "description": "这条任务记录的材料来源。"
+        },
+        "original_evidence_reviewed": {
+          "type": "boolean",
+          "description": "是否实际读到过原始证据（而非仅转述）。"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

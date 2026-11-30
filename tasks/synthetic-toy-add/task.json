@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "task_id": "synthetic-toy-add",
+  "record_class": "synthetic",
+  "kind": "optimization",
+  "title": "合成样例：向量加法的格式演示（非真实成果）",
+  "operator": {
+    "name": "toy-add",
+    "source_repo": "synthetic-fixture（仓库内构造，不对应任何真实算子）",
+    "baseline_ref": null,
+    "candidate_ref": null,
+    "workdir_hint": "不存在；本任务只用于演示记录格式与离线测试"
+  },
+  "target": {
+    "backend": "cpu",
+    "device": "CPU",
+    "language": "python",
+    "logical_env": "synthetic",
+    "device_access": "none"
+  },
+  "semantics": "一维 float32 向量逐元素相加 c[i] = a[i] + b[i]，无广播、无掩码。",
+  "input_range": [
+    "n = 1（单元素边界）",
+    "n = 1024",
+    "n = 1000003（非 2 的幂）"
+  ],
+  "reference": "synthetic-fixture: reference = numpy elementwise add",
+  "correctness_criteria": [
+    "与 numpy 参考结果在 rtol=1e-6, atol=1e-6 内一致",
+    "三个形状全部通过，不允许只挑 n=1024"
+  ],
+  "paths": {
+    "allowed": [
+      "toy_add_kernel.py"
+    ],
+    "frozen": [
+      "tests/",
+      "benchmark/"
+    ]
+  },
+  "goal": {
+    "metric": "latency",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": 0.99,
+    "note": "纯演示数字，不代表任何硬件结论"
+  },
+  "budget": {
+    "max_rounds": 1,
+    "max_candidates": 1,
+    "note": "固定一轮，用于离线测试"
+  },
+  "stop_conditions": [
+    "演示轮次结束即停止"
+  ],
+  "status": "done",
+  "next_step": "无（合成样例，保留用于回归测试与索引演示）",
+  "blocked_by": [],
+  "provenance": {
+    "origin": "仓库内构造的合成 fixture",
+    "original_evidence_reviewed": true,
+    "notes": "所有数字都是构造值，仅用于验证工具链；不得引用为真实适配或优化成果。"
+  }
+}

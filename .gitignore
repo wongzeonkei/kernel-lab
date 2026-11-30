@@ -1,0 +1,33 @@
+# 忽略本地环境与临时产物
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地设备/容器痕迹
+*.log
+logs/
+runs/
+kernelpilot-workspace/
+
+# 大体积证据二进制（原始日志不入库，见 evidence/README.md）
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.ptx
+*.cubin
+*.fatbin
+*.o
+*.so
+*.bin
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

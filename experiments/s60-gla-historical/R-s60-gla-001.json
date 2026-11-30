@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "run_id": "R-s60-gla-001",
+  "task_id": "s60-gla-historical",
+  "record_class": "historical_report",
+  "round": 1,
+  "started_at": "2026-11-30T14:30:00+08:00",
+  "source": {
+    "base_commit": null,
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "KDA 知识卡引用的 GLA 历史原始报告（gla-r2-attr-* 等）在本环境可达，因此可以回填 commit、形状与测量口径。",
+  "changes": [],
+  "commands": [],
+  "environment": {
+    "backend": "enflame-gcu",
+    "device": "S60",
+    "logical_env": "未连接设备（本轮 device_access=none）",
+    "os": "Windows 10 19045 / Git Bash (MSYS)，非 Linux、非容器",
+    "notes": "本轮只做材料登记，不启动任何设备任务"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "本轮未运行任何测试套件；null 表示未执行，不是 0"
+  },
+  "performance": {
+    "metric": "latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "stage_interval",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": "历史报告的数字未导入，且知识卡明确把任务级数字留在任务工作区之外，因此这里不回填任何数值。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-s60-gla-kda-card",
+      "kind": "report_transcript",
+      "location_type": "controlled_store",
+      "location": "kda@02dbebf740526f957e1be2581d3538bfab506f67:knowledge/enflame/evidence-and-measurement.md",
+      "sha256": "c08013452dd29780b13109cc06e49df93a75626f986c4aba13626163d68006d4",
+      "read": true,
+      "available": true,
+      "note": "本轮实际读到该知识卡；哈希为本地 KDA enflame 检出中的文件哈希"
+    },
+    {
+      "evidence_id": "ev-s60-gla-original",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "知识卡引用的 gla-r2-attr-* 等原始报告本轮不可达，未复核"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "假设不成立：知识卡可达，但其引用的原始报告与原始产物均不可达，无法回填 commit 与测量口径。按规则停在“待导入”，不凭记忆填数字。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "not_checked",
+    "notes": "登记轮次，不构成任何验收结论"
+  },
+  "provenance": {
+    "origin": "KDA 知识卡的公开可复用结论（转述）",
+    "original_evidence_reviewed": false,
+    "notes": "原始报告未复核，本记录不得被引用为“S60 GLA 已通过”的证据"
+  }
+}

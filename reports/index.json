@@ -1,0 +1,247 @@
+{
+  "operators": {
+    "gather_sampler_output": [
+      {
+        "backend": "iluvatar-corex",
+        "blocked_by": [
+          "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
+          "镜像 tag 与 digest 未核实",
+          "本轮明确不连接 BI-V150 设备"
+        ],
+        "correctness": "not_run",
+        "device": "BI-V150",
+        "evidence": [
+          {
+            "available": true,
+            "evidence_id": "ev-iluvatar-gso-report",
+            "kind": "report_transcript",
+            "location": "本地实验目录 evidence_2026-11-27/REPORT.md（未入库，仅指针）",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-iluvatar-gso-001"
+          },
+          {
+            "available": false,
+            "evidence_id": "ev-iluvatar-gso-joblog",
+            "kind": "raw_log",
+            "location": "GitHub Actions job run #144（FlagGems-vllm / BI-V150）全量日志，用户提供，未入库",
+            "location_type": "external_ref",
+            "read": false,
+            "run_id": "R-iluvatar-gso-001"
+          },
+          {
+            "available": false,
+            "evidence_id": "ev-iluvatar-gso-accuracy",
+            "kind": "absent",
+            "location": null,
+            "location_type": "none",
+            "read": false,
+            "run_id": "R-iluvatar-gso-001"
+          }
+        ],
+        "kind": "adaptation",
+        "latest_decision": "blocked",
+        "latest_reason": "假设不成立：转述级别的失败证据只能定位“哪个用例失败”，无法定位失败阶段。需要目录级 stdout/stderr 与 dump 产物才能做六层初筛，故停在材料待补。",
+        "latest_round": 1,
+        "latest_run": "R-iluvatar-gso-001",
+        "next_step": "补齐 gather_sampler_output 目录级 accuracy_stdout/stderr 与 --dump-output 产物；确认镜像 tag/digest 与 FlagGems-vllm 提交后再在独立算子工作区建立执行契约",
+        "operator": "gather_sampler_output",
+        "performance": "not_evaluated",
+        "record_class": "historical_report",
+        "rounds": 1,
+        "source_repo": "FlagGems-vllm",
+        "speedup": null,
+        "status": "blocked",
+        "task_id": "iluvatar-gather-sampler-output",
+        "title": "Iluvatar BI-V150：gather_sampler_output 适配入口"
+      }
+    ],
+    "gla-chunked-forward": [
+      {
+        "backend": "enflame-gcu",
+        "blocked_by": [
+          "历史报告原始产物（KDA 知识卡引用的 gla-r2-attr-* 等来源）本轮不可达，未复核",
+          "本轮明确不连接 S60 设备"
+        ],
+        "correctness": "not_run",
+        "device": "S60",
+        "evidence": [
+          {
+            "available": true,
+            "evidence_id": "ev-s60-gla-kda-card",
+            "kind": "report_transcript",
+            "location": "kda@02dbebf740526f957e1be2581d3538bfab506f67:knowledge/enflame/evidence-and-measurement.md",
+            "location_type": "controlled_store",
+            "read": true,
+            "run_id": "R-s60-gla-001"
+          },
+          {
+            "available": false,
+            "evidence_id": "ev-s60-gla-original",
+            "kind": "absent",
+            "location": null,
+            "location_type": "none",
+            "read": false,
+            "run_id": "R-s60-gla-001"
+          }
+        ],
+        "kind": "optimization",
+        "latest_decision": "blocked",
+        "latest_reason": "假设不成立：知识卡可达，但其引用的原始报告与原始产物均不可达，无法回填 commit 与测量口径。按规则停在“待导入”，不凭记忆填数字。",
+        "latest_round": 1,
+        "latest_run": "R-s60-gla-001",
+        "next_step": "导入 S60 GLA 历史报告与原始产物，回填 commit、dtype、形状、容差与测量口径；之后判断是否需要重跑基线",
+        "operator": "gla-chunked-forward",
+        "performance": "not_evaluated",
+        "record_class": "historical_report",
+        "rounds": 1,
+        "source_repo": "待核实（GLA 训练集成，未在本轮确认仓库与版本）",
+        "speedup": null,
+        "status": "planned",
+        "task_id": "s60-gla-historical",
+        "title": "S60 GLA 历史优化案例入口（待导入原始报告）"
+      }
+    ]
+  },
+  "stats": {
+    "runs_actual": 0,
+    "runs_historical": 2,
+    "runs_synthetic": 1,
+    "runs_total": 3,
+    "tasks_real": 2,
+    "tasks_synthetic": 1,
+    "tasks_total": 3
+  },
+  "tasks": [
+    {
+      "backend": "iluvatar-corex",
+      "blocked_by": [
+        "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
+        "镜像 tag 与 digest 未核实",
+        "本轮明确不连接 BI-V150 设备"
+      ],
+      "correctness": "not_run",
+      "device": "BI-V150",
+      "evidence": [
+        {
+          "available": true,
+          "evidence_id": "ev-iluvatar-gso-report",
+          "kind": "report_transcript",
+          "location": "本地实验目录 evidence_2026-11-27/REPORT.md（未入库，仅指针）",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-iluvatar-gso-001"
+        },
+        {
+          "available": false,
+          "evidence_id": "ev-iluvatar-gso-joblog",
+          "kind": "raw_log",
+          "location": "GitHub Actions job run #144（FlagGems-vllm / BI-V150）全量日志，用户提供，未入库",
+          "location_type": "external_ref",
+          "read": false,
+          "run_id": "R-iluvatar-gso-001"
+        },
+        {
+          "available": false,
+          "evidence_id": "ev-iluvatar-gso-accuracy",
+          "kind": "absent",
+          "location": null,
+          "location_type": "none",
+          "read": false,
+          "run_id": "R-iluvatar-gso-001"
+        }
+      ],
+      "kind": "adaptation",
+      "latest_decision": "blocked",
+      "latest_reason": "假设不成立：转述级别的失败证据只能定位“哪个用例失败”，无法定位失败阶段。需要目录级 stdout/stderr 与 dump 产物才能做六层初筛，故停在材料待补。",
+      "latest_round": 1,
+      "latest_run": "R-iluvatar-gso-001",
+      "next_step": "补齐 gather_sampler_output 目录级 accuracy_stdout/stderr 与 --dump-output 产物；确认镜像 tag/digest 与 FlagGems-vllm 提交后再在独立算子工作区建立执行契约",
+      "operator": "gather_sampler_output",
+      "performance": "not_evaluated",
+      "record_class": "historical_report",
+      "rounds": 1,
+      "source_repo": "FlagGems-vllm",
+      "speedup": null,
+      "status": "blocked",
+      "task_id": "iluvatar-gather-sampler-output",
+      "title": "Iluvatar BI-V150：gather_sampler_output 适配入口"
+    },
+    {
+      "backend": "enflame-gcu",
+      "blocked_by": [
+        "历史报告原始产物（KDA 知识卡引用的 gla-r2-attr-* 等来源）本轮不可达，未复核",
+        "本轮明确不连接 S60 设备"
+      ],
+      "correctness": "not_run",
+      "device": "S60",
+      "evidence": [
+        {
+          "available": true,
+          "evidence_id": "ev-s60-gla-kda-card",
+          "kind": "report_transcript",
+          "location": "kda@02dbebf740526f957e1be2581d3538bfab506f67:knowledge/enflame/evidence-and-measurement.md",
+          "location_type": "controlled_store",
+          "read": true,
+          "run_id": "R-s60-gla-001"
+        },
+        {
+          "available": false,
+          "evidence_id": "ev-s60-gla-original",
+          "kind": "absent",
+          "location": null,
+          "location_type": "none",
+          "read": false,
+          "run_id": "R-s60-gla-001"
+        }
+      ],
+      "kind": "optimization",
+      "latest_decision": "blocked",
+      "latest_reason": "假设不成立：知识卡可达，但其引用的原始报告与原始产物均不可达，无法回填 commit 与测量口径。按规则停在“待导入”，不凭记忆填数字。",
+      "latest_round": 1,
+      "latest_run": "R-s60-gla-001",
+      "next_step": "导入 S60 GLA 历史报告与原始产物，回填 commit、dtype、形状、容差与测量口径；之后判断是否需要重跑基线",
+      "operator": "gla-chunked-forward",
+      "performance": "not_evaluated",
+      "record_class": "historical_report",
+      "rounds": 1,
+      "source_repo": "待核实（GLA 训练集成，未在本轮确认仓库与版本）",
+      "speedup": null,
+      "status": "planned",
+      "task_id": "s60-gla-historical",
+      "title": "S60 GLA 历史优化案例入口（待导入原始报告）"
+    },
+    {
+      "backend": "cpu",
+      "blocked_by": [],
+      "correctness": "pass",
+      "device": "CPU",
+      "evidence": [
+        {
+          "available": true,
+          "evidence_id": "ev-toy-add-note",
+          "kind": "summary_report",
+          "location": "evidence/synthetic-toy-add-bench-note.md",
+          "location_type": "repo_artifact",
+          "read": true,
+          "run_id": "R-synthetic-toy-add-001"
+        }
+      ],
+      "kind": "optimization",
+      "latest_decision": "keep",
+      "latest_reason": "构造样例：格式完整、计数自洽、算术正确，因此保留作为回归 fixture。",
+      "latest_round": 1,
+      "latest_run": "R-synthetic-toy-add-001",
+      "next_step": "无（合成样例，保留用于回归测试与索引演示）",
+      "operator": "toy-add",
+      "performance": "accepted",
+      "record_class": "synthetic",
+      "rounds": 1,
+      "source_repo": "synthetic-fixture（仓库内构造，不对应任何真实算子）",
+      "speedup": 1.01833,
+      "status": "done",
+      "task_id": "synthetic-toy-add",
+      "title": "合成样例：向量加法的格式演示（非真实成果）"
+    }
+  ]
+}

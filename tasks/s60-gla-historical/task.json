@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "task_id": "s60-gla-historical",
+  "record_class": "historical_report",
+  "kind": "optimization",
+  "title": "S60 GLA 历史优化案例入口（待导入原始报告）",
+  "operator": {
+    "name": "gla-chunked-forward",
+    "source_repo": "待核实（GLA 训练集成，未在本轮确认仓库与版本）",
+    "baseline_ref": null,
+    "candidate_ref": null,
+    "workdir_hint": "待导入后确定；不得在 kernel-lab 根目录建立执行契约"
+  },
+  "target": {
+    "backend": "enflame-gcu",
+    "device": "S60",
+    "language": "triton",
+    "logical_env": "GCU300 + Triton 3.6.0（来源为 KDA 知识卡转述，未在本轮复核）",
+    "device_access": "none"
+  },
+  "semantics": "分块（chunked）GLA / linear attention 前向：块内 causal 掩码计算 + 块间递归状态扫描，输出 attention 结果。适配与优化都必须保持该数学语义与数值容差范围不变。",
+  "input_range": [
+    "待导入：历史报告中的 B / 序列长度 / head 数 / head_dim 组合"
+  ],
+  "reference": null,
+  "correctness_criteria": [
+    "与参考实现（PyTorch 或框架原生路径）在约定容差内一致：具体容差、dtype 与随机种子待导入",
+    "不得通过放宽容差、过滤失败配置或窄化 dtype 来达成一致"
+  ],
+  "paths": {
+    "allowed": [],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/"
+    ]
+  },
+  "goal": {
+    "metric": "latency",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "历史目标口径待导入；不凭记忆填写任何比值"
+  },
+  "budget": {
+    "max_rounds": 1,
+    "max_candidates": null,
+    "note": "第一阶段只做入口登记，不产生新的优化轮次"
+  },
+  "stop_conditions": [
+    "原始报告与原始产物均不可达时，停止在“待导入”状态，不虚构数字",
+    "导入的材料无法给出测量范围 / warmup / 采样 / 统计量时，数字只进备注，不进 performance"
+  ],
+  "status": "planned",
+  "next_step": "导入 S60 GLA 历史报告与原始产物，回填 commit、dtype、形状、容差与测量口径；之后判断是否需要重跑基线",
+  "blocked_by": [
+    "历史报告原始产物（KDA 知识卡引用的 gla-r2-attr-* 等来源）本轮不可达，未复核",
+    "本轮明确不连接 S60 设备"
+  ],
+  "provenance": {
+    "origin": "KDA enflame 分支知识卡 knowledge/enflame/evidence-and-measurement.md（commit 02dbebf740526f957e1be2581d3538bfab506f67）的公开可复用结论",
+    "original_evidence_reviewed": false,
+    "notes": "知识卡明确把任务级数字与决策留在任务工作区之外，因此本仓库不搬运任何性能数字；上游原始报告未复核。"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "task_id": "iluvatar-gather-sampler-output",
+  "record_class": "historical_report",
+  "kind": "adaptation",
+  "title": "Iluvatar BI-V150：gather_sampler_output 适配入口",
+  "operator": {
+    "name": "gather_sampler_output",
+    "source_repo": "FlagGems-vllm",
+    "baseline_ref": "72e4f51ecfac183ba30775017ecdbc8d52691286",
+    "candidate_ref": null,
+    "workdir_hint": "应在 FlagGems-vllm 的独立分支/独立工作区执行；kernel-lab 只做台账"
+  },
+  "target": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "language": "triton",
+    "logical_env": "corex5.0.1 应用镜像（历史报告记载）；同期发布页另有 corex4.5.0，镜像 tag 与 digest 待核实",
+    "device_access": "none"
+  },
+  "semantics": "根据 sampler 的索引把 batch 内各序列被选中的 token 及其输出 gather 成连续输出张量。适配必须保持索引语义、padding 处理与 dtype 行为不变。",
+  "input_range": [
+    "待导入：历史 optest 用例中的 batch / 序列长度 / 采样数组合"
+  ],
+  "reference": null,
+  "correctness_criteria": [
+    "optest 精度用例通过：具体容差、随机种子与用例文件待导入",
+    "不得通过过滤失败配置、放宽容差或加生产 fallback 来达成通过"
+  ],
+  "paths": {
+    "allowed": [],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/"
+    ]
+  },
+  "goal": {
+    "metric": "latency",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "历史记录只有 600.2s 的运行超时，不是可用的性能基线；本轮不设目标值"
+  },
+  "budget": {
+    "max_rounds": 1,
+    "max_candidates": null,
+    "note": "第一阶段只做入口登记"
+  },
+  "stop_conditions": [
+    "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物时，停在“材料待补”，不做设备实验",
+    "拿到原始产物后才允许建立 KDA 执行契约"
+  ],
+  "status": "blocked",
+  "next_step": "补齐 gather_sampler_output 目录级 accuracy_stdout/stderr 与 --dump-output 产物；确认镜像 tag/digest 与 FlagGems-vllm 提交后再在独立算子工作区建立执行契约",
+  "blocked_by": [
+    "缺目录级 accuracy_stdout/stderr 与 --dump-output 产物（历史报告已确认缺失）",
+    "镜像 tag 与 digest 未核实",
+    "本轮明确不连接 BI-V150 设备"
+  ],
+  "provenance": {
+    "origin": "本地历史报告 evidence_2026-11-27/REPORT.md 及后续轮次报告（2026-11-27 ~ 2026-11-30），转述其结论",
+    "original_evidence_reviewed": false,
+    "notes": "报告转述了 GitHub Actions job run #144 的 BI-V150 全量日志结论；该原始日志未随本仓库保存，本轮也没有重新读取原始产物，因此所有数字与版本均标为转述。"
+  }
+}

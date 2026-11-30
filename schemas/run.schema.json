@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wongzeonkei/kernel-lab/schemas/run.schema.json",
+  "title": "kernel-lab run record",
+  "description": "单轮实验记录。一条记录对应一个主要决策。命令只作为文本保存，任何工具都不执行它。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "record_class",
+    "round",
+    "started_at",
+    "source",
+    "hypothesis",
+    "changes",
+    "commands",
+    "environment",
+    "implementation_paths",
+    "tests",
+    "performance",
+    "evidence",
+    "decision",
+    "verification",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "description": "全局唯一，等于文件名（不含 .json）。"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+      "description": "必须指向已存在的任务记录。"
+    },
+    "record_class": {
+      "enum": ["actual", "historical_report", "synthetic"],
+      "description": "必须与所属 task 的 record_class 一致。"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "同一任务内的轮次序号，从 1 开始，不允许重复。"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 带时区。历史转述使用历史发生时间，并在 provenance 里说明。"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_commit"],
+      "properties": {
+        "base_commit": {
+          "type": ["string", "null"],
+          "description": "本轮起点 commit 全哈希；未核实写 null。"
+        },
+        "candidate_commit": {
+          "type": ["string", "null"]
+        },
+        "patch_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "branch": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 5,
+      "description": "本轮要检验的可证伪假设。"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "实际修改内容。只读轮次允许为空数组。"
+    },
+    "commands": {
+      "type": "array",
+      "description": "实际执行过的命令，纯文本。exit_code 为 null 表示未执行或未知，禁止用 0 代替。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "argv_text", "exit_code"],
+        "properties": {
+          "role": {
+            "enum": ["correctness", "benchmark", "profile", "build", "other"]
+          },
+          "argv_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit_code": {
+            "type": ["integer", "null"]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "device", "logical_env"],
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "logical_env": {
+          "type": "string"
+        },
+        "os": {
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "implementation_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "本轮实际改动的仓库相对路径。禁止绝对路径、..、盘符。"
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["collected", "passed", "failed", "skipped", "errors"],
+      "description": "collected 为 null 表示未运行测试套件，此时其余计数必须全为 null。",
+      "properties": {
+        "collected": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "passed": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "failed": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "skipped": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "errors": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "metric_kind",
+        "unit",
+        "scope",
+        "statistic",
+        "direction",
+        "baseline_available"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metric_kind": {
+          "enum": ["latency", "throughput", "other"]
+        },
+        "unit": {
+          "enum": ["ms", "us", "ns", "s", "GB/s", "TFLOPS", "other"]
+        },
+        "scope": {
+          "enum": ["kernel_only", "op_call", "end_to_end", "stage_interval", "other"],
+          "description": "测量范围。必须明确，否则数字无效。"
+        },
+        "statistic": {
+          "enum": ["median", "mean", "min", "max", "p50", "p90", "p99", "geomean", "none"]
+        },
+        "direction": {
+          "enum": ["minimize", "maximize"]
+        },
+        "warmup": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "samples": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "baseline_available": {
+          "type": "boolean",
+          "description": "本轮是否有可用的同口径基线。false 时禁止出现任何加速比。"
+        },
+        "baseline_name": {
+          "type": ["string", "null"]
+        },
+        "candidate_value": {
+          "type": ["number", "null"]
+        },
+        "baseline_value": {
+          "type": ["number", "null"]
+        },
+        "speedup": {
+          "type": ["number", "null"]
+        },
+        "reduction_pct": {
+          "type": ["number", "null"],
+          "description": "相对基线的改善百分比。正数表示变好。"
+        },
+        "baseline_device": {
+          "type": ["string", "null"],
+          "description": "基线数据实际采集设备。与候选设备不同则不得计算加速比。"
+        },
+        "candidate_device": {
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "证据指针。read 表示本轮是否实际读到；available 表示当前位置是否仍可达。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "kind", "location_type", "location", "sha256", "read", "available"],
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "kind": {
+            "enum": ["raw_log", "summary_report", "report_transcript", "absent"]
+          },
+          "location_type": {
+            "enum": ["repo_artifact", "external_ref", "controlled_store", "none"]
+          },
+          "location": {
+            "type": ["string", "null"],
+            "description": "repo_artifact 用仓库相对路径；其余用脱敏引用，禁止含凭据。"
+          },
+          "sha256": {
+            "type": ["string", "null"],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "frozen_violations": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "authorized", "authorization_ref"],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "authorized": {
+            "type": "boolean"
+          },
+          "authorization_ref": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "reason"],
+      "properties": {
+        "outcome": {
+          "enum": ["keep", "reject", "revert", "blocked", "stop", "no_decision"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["correctness", "performance", "scope"],
+      "description": "三个维度独立，不互相顶替。",
+      "properties": {
+        "correctness": {
+          "enum": ["pass", "fail", "not_run"]
+        },
+        "performance": {
+          "enum": ["accepted", "rejected", "not_evaluated"]
+        },
+        "scope": {
+          "enum": ["within", "exceeded", "not_checked"]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "original_evidence_reviewed"],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "minLength": 3
+        },
+        "original_evidence_reviewed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

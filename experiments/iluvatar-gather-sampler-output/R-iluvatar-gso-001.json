@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-001",
+  "task_id": "iluvatar-gather-sampler-output",
+  "record_class": "historical_report",
+  "round": 1,
+  "started_at": "2026-11-30T14:30:00+08:00",
+  "source": {
+    "base_commit": "72e4f51ecfac183ba30775017ecdbc8d52691286",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "历史 job run #144 已给出 gather_sampler_output 的失败证据，因此足以直接进入实现层诊断，不必先补齐目录级产物。",
+  "changes": [],
+  "commands": [],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "未连接设备（本轮 device_access=none）；历史报告的镜像是 corex5.0.1，与发布页 corex4.5.0 并存，待核实",
+    "os": "Windows 10 19045 / Git Bash (MSYS)，非 Linux、非容器；本机无 docker/podman/ixsmi",
+    "notes": "本轮只登记，不连接 BI-V150"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "本轮未运行 optest 或任何测试；历史报告的“精度 FAILED”是转述结论，不是本轮计数"
+  },
+  "performance": {
+    "metric": "latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "op_call",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": "历史记录只有 600.2s 的运行超时，那是 harness 超时阈值而非性能数据，不能当基线或延迟值。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-iluvatar-gso-report",
+      "kind": "report_transcript",
+      "location_type": "controlled_store",
+      "location": "本地实验目录 evidence_2026-11-27/REPORT.md（未入库，仅指针）",
+      "sha256": "b6364c60828d1d0e3715a749ef8d9a36709fa98570f6001728cffac5c6de6bfd",
+      "read": true,
+      "available": true,
+      "note": "本轮实际读到该报告；哈希为本地文件哈希"
+    },
+    {
+      "evidence_id": "ev-iluvatar-gso-joblog",
+      "kind": "raw_log",
+      "location_type": "external_ref",
+      "location": "GitHub Actions job run #144（FlagGems-vllm / BI-V150）全量日志，用户提供，未入库",
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "原始日志本轮未复核，也未保存；不得声称本轮读过"
+    },
+    {
+      "evidence_id": "ev-iluvatar-gso-accuracy",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "目录级 accuracy_stdout/stderr 与 --dump-output 产物缺失，这是当前主要阻塞"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "假设不成立：转述级别的失败证据只能定位“哪个用例失败”，无法定位失败阶段。需要目录级 stdout/stderr 与 dump 产物才能做六层初筛，故停在材料待补。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "not_checked",
+    "notes": "历史报告的 FAILED / TIMEOUT 是转述，不是本轮验收结论"
+  },
+  "provenance": {
+    "origin": "本地历史报告（2026-11-27 至 2026-11-30，共多轮）的结论转述",
+    "original_evidence_reviewed": false,
+    "notes": "原始 job 日志与目录级产物均未复核；本记录不得被引用为“BI-V150 已复现”或“已修复”的证据"
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "run_id": "R-replace-with-filename",
+  "task_id": "<必须与所在目录名一致>",
+  "record_class": "actual",
+  "round": 1,
+  "started_at": "2026-01-01T00:00:00+08:00",
+  "source": {
+    "base_commit": null,
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "<可证伪假设：如果 X，那么 Y 会变成 Z>",
+  "changes": [
+    "<实际修改内容；只读轮次留空数组>"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "<命令原文，仅作文本保存>",
+      "exit_code": null,
+      "note": "exit_code 为 null 表示未执行或未知，不要写 0"
+    }
+  ],
+  "environment": {
+    "backend": "<后端>",
+    "device": "<卡型>",
+    "logical_env": "<逻辑环境身份；禁止写凭据>",
+    "os": null,
+    "notes": ""
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "collected=null 表示未运行测试套件，其余计数必须同为 null"
+  },
+  "performance": {
+    "metric": "latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "kernel_only",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": ""
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-<short-id>",
+      "kind": "raw_log",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": ""
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "no_decision",
+    "reason": "<结论与依据>"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "not_checked",
+    "notes": ""
+  },
+  "provenance": {
+    "origin": "<材料来源>",
+    "original_evidence_reviewed": false,
+    "notes": ""
+  }
+}

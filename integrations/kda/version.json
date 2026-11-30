@@ -1,0 +1,50 @@
+{
+  "system": "kda",
+  "description": "KDA（KernelPilot）提供任务契约、受控执行、checkpoint 与回滚、证据门。本仓库只做台账，不复制其执行器。",
+  "repo": "https://github.com/czy1101/kda",
+  "branch_checked": "enflame",
+  "commit": "02dbebf740526f957e1be2581d3538bfab506f67",
+  "commit_date": "2026-11-20T00:53:13+08:00",
+  "commit_subject": "docs(enflame): refresh GLA attribution evidence hashes",
+  "checked_on": "2026-11-30",
+  "checkout": "使用已存在的本地检出，工作树干净（git status 无输出）；路径不写入仓库",
+  "license": "Apache-2.0（源码）+ CC-BY-4.0（文档/技能/素材），见仓库 LICENSE 与 THIRD_PARTY_NOTICES.md",
+  "entry": {
+    "cli": "python scripts/kernelpilot.py <subcommand>",
+    "subcommands": [
+      "init",
+      "prompt",
+      "validate",
+      "strategy",
+      "discover-tools",
+      "assess-tle",
+      "run",
+      "remote",
+      "checkpoint",
+      "verify",
+      "optimize"
+    ],
+    "task_contract": "schemas/task.schema.yaml（version: 1；工作区实例位于 .kernelpilot/task.yaml）",
+    "evidence_format": "docs/evidence-format.md",
+    "workflow": "workflows/kernel-optimization.yaml"
+  },
+  "verified": [
+    "本地检出位于 enflame 分支，HEAD = 02dbebf740526f957e1be2581d3538bfab506f67，git status 干净",
+    "scripts/kernelpilot.py 存在，argparse 子命令集合如上（从源码 grep 得到，未执行 CLI）",
+    "schemas/task.schema.yaml 为 JSON Schema draft 2020-12，version 1，required 为 version/task/target/implementation/correctness/benchmark/baseline/goal",
+    "docs/evidence-format.md 定义了 benchmark.csv、candidates.jsonl、analysis-capabilities.json、checkpoint 与 run-result 的格式",
+    "docs/enflame-s60-runbook.md 与 docs/shared-memory-and-resource-policy.md 存在",
+    "LICENSE 为 Apache-2.0 + CC-BY-4.0 双许可"
+  ],
+  "unverified": [
+    "未执行任何 kernelpilot 子命令（含 init / validate / run）",
+    "未在独立算子工作区生成 .kernelpilot/task.yaml，未验证其与本仓库 task.json 的字段映射",
+    "未验证 kernelpilot.py 在 Python 3.13 / Windows 下的可运行性",
+    "未验证 workflows/kernel-optimization.yaml 的实际编排行为",
+    "未验证任何 backend profile（cuda / gcu / iluvatar）在当前环境可用"
+  ],
+  "boundary": {
+    "do_not_run_init_here": "不要在本仓库根目录运行 kernelpilot init；执行契约属于独立算子工作区",
+    "records_not_compatible": "tasks/*/task.json 不是 task.schema 实例，缺少 execution/environment/benchmark/stop 等执行字段，不得直接喂给 KernelPilot"
+  }
+}
