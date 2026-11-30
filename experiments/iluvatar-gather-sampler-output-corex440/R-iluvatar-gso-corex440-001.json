@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-001",
+  "task_id": "iluvatar-gather-sampler-output-corex440",
+  "record_class": "actual",
+  "round": 1,
+  "started_at": "2026-11-30T18:20:45+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "在 COREX 4.4.0 与固定算子源码上，官方 optest 能完成单算子的 accuracy 和 benchmark，且目标用例无精确比对失败。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "env PYTHONPATH=/opt/flagtree:<FG_REPO>/src /flagos/bin/flagos-optest <FG_REPO> --ops gather_sampler_output --stages all --gpus 0 --timeout 600 --dump-output --output-dir <RUN_DIR>",
+      "exit_code": null,
+      "note": "实际公开验收入口，按执行报告转录，目录脱敏。单算子运行总墙钟 0:09:00。现有产物只给出下方两个子进程退出码，未取得父进程退出码。"
+    },
+    {
+      "role": "correctness",
+      "argv_text": "pytest <FG_REPO>/tests -m gather_sampler_output --record json --output <FG_REPO>/tests/accuracy_gather_sampler_output.json --ref cpu --continue-on-collection-errors -vs",
+      "exit_code": 1,
+      "note": "官方入口调度的 accuracy 子进程。命令按固定 optest 的 run_accuracy_q 与仓库算子目录还原，退出码直接取 summary.json 的 accuracy.exit_code。"
+    },
+    {
+      "role": "benchmark",
+      "argv_text": "pytest <FG_REPO>/benchmark -m gather_sampler_output --level core --record json --output <FG_REPO>/benchmark/benchmark_gather_sampler_output.json --continue-on-collection-errors",
+      "exit_code": 1,
+      "note": "官方入口调度的 benchmark 子进程。命令按固定 optest 的 run_benchmark_q 还原，退出码直接取 summary.json 的 performance.exit_code。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "biv150-corex440（BI-V150 OAM，驱动和运行时 4.4.0，镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2）",
+    "os": "Ubuntu 24.04 / x86_64",
+    "notes": "Python 3.12.13，torch 2.7.1，triton 3.6.0，FlagTree 0.6.1+iluvatar3.6，FlagGems 5.3.5，optest 0.1.0 @7be01746703f93517b18cd123a73263aa6b8a994。执行报告记录物理卡 6 映射为容器逻辑 0，summary.json 显示一张卡可见。未来需复核连接、获准卡、占用及容器内外映射。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": 119,
+    "passed": 99,
+    "failed": 0,
+    "skipped": 20,
+    "errors": 0,
+    "note": "仅目标 accuracy 的 119 个 selected 用例，optest 状态 Passed（289.66 s）。其中 16 个 vLLM 数据流检查与 4 个 NVIDIA 专属调优检查跳过。整个 accuracy pytest 退出码 1，35 skipped、17522 deselected、2 个其他模块的 collection errors。Benchmark 4 selected、3 passed、1 failed，另有 15 个收集期跳过、404 deselected 与 2 个其他模块收集错误。"
+  },
+  "performance": {
+    "metric": "kernel latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "kernel_only",
+    "statistic": "median",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "BI-V150",
+    "notes": "算子级 Failed，246.52 s 为阶段墙钟。程序在 FP64 dense n=k=c=1 的计时前精确比对失败。stdout 仍给出部分 kernel/core 诊断行，例如 _pack_logprobs_kernel FP32 dense n=512,k=4,c=1025 为 0.132846 ms。按固定版 kernel 计时源码使用中位数，实际 warmup、采样与波动缺失。vLLM 同卡参考不可导入，参考列为 N/A。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-round18-summary-json",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "round18/summary.json",
+      "sha256": "c94174ff4c613e3ba59e27d4936aa5f6615edc71cf136c43a0d963daea793f7d",
+      "read": true,
+      "available": true,
+      "note": "原始机器汇总，确认算子级状态、目标 accuracy 计数、两个子进程退出码与运行时软件栈。"
+    },
+    {
+      "evidence_id": "ev-round18-accuracy-stdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "round18/accuracy_stdout.log",
+      "sha256": "bdde969d002ed381297f5d70363219520e808db262c90ac5328359bc0612cefe",
+      "read": true,
+      "available": true,
+      "note": "逐条复计目标测试节点并核对全局收集错误与跳过。"
+    },
+    {
+      "evidence_id": "ev-round18-performance-stdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "round18/performance_stdout.log",
+      "sha256": "c26439bda1c182eba9b3f35e1055a01a9ff233977d07d2ef2c7d90334d997a24",
+      "read": true,
+      "available": true,
+      "note": "首个断言、目标 benchmark 计数、部分候选延迟及 vLLM 不可用。"
+    },
+    {
+      "evidence_id": "ev-round18-original-report",
+      "kind": "report_transcript",
+      "location_type": "controlled_store",
+      "location": "round18/report_round18_corex440_real_run_20261130.md",
+      "sha256": "e0e48c2e4b0f2525c2d2a124825b40012fdc181e16abdd3df8e6688eebbe52f7",
+      "read": true,
+      "available": true,
+      "note": "原执行报告用于补充实际 CLI、仓库版本、镜像与设备映射。"
+    },
+    {
+      "evidence_id": "ev-round18-accuracy-stderr-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "accuracy_stderr.log。本次提供的本地证据中无此文件。"
+    },
+    {
+      "evidence_id": "ev-round18-performance-stderr-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "performance_stderr.log。本次提供的本地证据中无此文件。"
+    },
+    {
+      "evidence_id": "ev-round18-accuracy-details-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "accuracy_result.json。机器汇总给出原文件名，本次提供的本地证据中无此文件。"
+    },
+    {
+      "evidence_id": "ev-round18-performance-details-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "performance_result.json。机器汇总给出原文件名，本次提供的本地证据中无此文件。"
+    },
+    {
+      "evidence_id": "ev-round18-public-summary",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gather-sampler-output-corex440-round18.md",
+      "sha256": "52c1b83e78e90d77d25a6f2cf360fbf25ef8b81299ba6b522a39d7af74321025",
+      "read": true,
+      "available": true,
+      "note": "本次回填编写的公开脱敏摘要与下一轮诊断计划，使用独立哈希。"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "两个阶段均在 600 s 内返回。_pack_logprobs_kernel 的 FP64 退化用例在 benchmark 预校验失败，无法完成验收。先用一次固定用例判别偏差最早出现在输入/CPU 期望还是候选调用及输出回读，候选补丁 0，profile 0。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "rejected",
+    "scope": "not_checked",
+    "notes": "目标 accuracy 已执行部分全过，pytest 子进程因其他模块的收集错误退出 1；目标 benchmark 另有真实预校验失败。缺同卡基线。报告记载运行未应用候选，原执行的独立工作树差异未取得。接入轮只检查本台账改动。"
+  },
+  "provenance": {
+    "origin": "回填既有 round18 的官方 optest 执行。原始机器汇总和两份 stdout 已复核，接入轮未连接设备或重跑。",
+    "original_evidence_reviewed": true,
+    "notes": "round18 是原实验序号，关联历史记录 R-iluvatar-gso-001（原始 base_commit 72e4f51ecfac183ba30775017ecdbc8d52691286）。本记录 base_commit 为实际运行 checkout。原实验开始时间及容器时区未取得。started_at 使用本次回填审阅的记录时间，以首个回填提交时间为锚点。"
+  }
+}

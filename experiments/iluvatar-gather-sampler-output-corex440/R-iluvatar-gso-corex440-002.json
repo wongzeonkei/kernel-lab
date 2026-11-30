@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-002",
+  "task_id": "iluvatar-gather-sampler-output-corex440",
+  "record_class": "actual",
+  "round": 2,
+  "started_at": "2026-11-30T19:48:01+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "若输入和 CPU 期望在原 FP64 dense n=k=c=1 用例上数值一致，则候选调用后的同一 logprob 槽仍与精确期望不同。",
+  "changes": [
+    "源码树外诊断脚本调用既有 make_case 与 run_candidate，缺 pytest 时注入内存占位。"
+  ],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "timeout --kill-after=5s 180s env PYTHONPATH=/opt/flagtree:<FG_REPO>/src:<FG_REPO> /flagos/bin/python3 -u <ROUND19_DIR>/probe.py",
+      "exit_code": 0,
+      "note": "既有 round19 诊断执行。命令与退出码由执行报告提供，原始运行日志和脚本已读取。脚本没有断言，不按 mismatch 返回非零。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "biv150-corex440（COREX 4.4.0，镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2）",
+    "os": null,
+    "notes": "probe.log 直接记录 Python 3.12.13、torch 2.7.1、triton 3.6.0，以及 /opt/flagtree 导入来源。宿主、驱动、镜像和物理 6 到逻辑 0 的映射来自执行报告，预检原件未提供。下一轮执行前重新核对。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "本轮为独立诊断，未运行测试套件。一个用例、一次 Python run_candidate 调用，内部 launch 数未知。原始日志显示 logprob 活动槽实际 0.0、期望 -0.6832231879234314。"
+  },
+  "performance": {
+    "metric": "kernel latency",
+    "metric_kind": "latency",
+    "unit": "ms",
+    "scope": "kernel_only",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "BI-V150",
+    "notes": "round19 未运行性能测量，round18 的 benchmark 仍因正确性失败而未验收。vLLM 同卡参考缺失。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-round19-probe-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "round19/probe.log",
+      "sha256": "69e3c13eff635e0f2abb8307c6135448da324094e382a462bd446ca71d654d54",
+      "read": true,
+      "available": true,
+      "note": "原始运行输出，包含输入/期望与候选调用前后数值。"
+    },
+    {
+      "evidence_id": "ev-round19-probe-source",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "round19/probe_r19.py",
+      "sha256": "3a10633c5b03fa2f4aa37c38216cf2664e50807b8f10bb74c2642ddf63b3bda3",
+      "read": true,
+      "available": true,
+      "note": "未加工的诊断脚本副本，原执行文件名为 probe.py。"
+    },
+    {
+      "evidence_id": "ev-round19-report",
+      "kind": "report_transcript",
+      "location_type": "controlled_store",
+      "location": "round19/report_round19_fp64_pack_logprobs_repro_20261130.md",
+      "sha256": "b329c15fa2c14bc3eed6a1c770b4680fb183065bd6294beb259380bde26dd9ba",
+      "read": true,
+      "available": true,
+      "note": "报告提供命令与 PROBE_RC=0、镜像及容器映射。数值归因按原始脚本和日志审阅。"
+    },
+    {
+      "evidence_id": "ev-layout-gate-report",
+      "kind": "report_transcript",
+      "location_type": "controlled_store",
+      "location": "context/layout-diagnosis-gate-20261130.md",
+      "sha256": "4ac2816f4d88f55ecff8edd53d15d2299fd86de6911eb37df490cce2a86a70c4",
+      "read": true,
+      "available": true,
+      "note": "保留此前报告及其推断供审阅追溯。该报告中的外部案例本次未复核，相关推断的限制见脱敏摘要。"
+    },
+    {
+      "evidence_id": "ev-round19-run-wrapper-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "原始 run.sh、独立退出码文件、时间戳及设备/容器预检清理输出未提供。"
+    },
+    {
+      "evidence_id": "ev-round19-compilation-missing",
+      "kind": "absent",
+      "location_type": "none",
+      "location": null,
+      "sha256": null,
+      "read": false,
+      "available": false,
+      "note": "实际选中配置、编译产物和 launch 证据未提供。"
+    },
+    {
+      "evidence_id": "ev-round19-fixed-impl",
+      "kind": "raw_log",
+      "location_type": "external_ref",
+      "location": "https://raw.githubusercontent.com/flagos-ai/FlagGems-vllm/117c0534320c8501e9b099447453d8e059204320/src/flaggems_vllm/ops/batch_shard.py",
+      "sha256": "7b809c7def2d9cd271ddde049db3aebf7104bebe19f805e5957785709e6da06f",
+      "read": true,
+      "available": true,
+      "note": "固定提交的公开源码快照，用于静态核对 dtype 契约及调用路径。"
+    },
+    {
+      "evidence_id": "ev-round19-fixed-case",
+      "kind": "raw_log",
+      "location_type": "external_ref",
+      "location": "https://raw.githubusercontent.com/flagos-ai/FlagGems-vllm/117c0534320c8501e9b099447453d8e059204320/benchmark/test_batch_shard.py",
+      "sha256": "8427d6d787c9ea6633d8ce5cec1b774230293b433c97d377d81571b2d8b173f4",
+      "read": true,
+      "available": true,
+      "note": "固定提交的公开源码快照，用于静态核对 dtype 契约及调用路径。"
+    },
+    {
+      "evidence_id": "ev-round19-public-summary",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gather-sampler-output-corex440-round19.md",
+      "sha256": "f8b1252772efe50bafea9729cc8c846d26d0d6eac707ce1d31b4f0cb821d75d4",
+      "read": true,
+      "available": true,
+      "note": "本次编写的脱敏审阅与下一轮单一计划，使用独立哈希。"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "成功复现候选调用及输出回读后的单点偏差。输入和 CPU 期望在该值上相等，整数输出及尾部正确。首错尚未区分 load/cast/store/readback，下一轮只做原始位型与 typed 路径对照。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "not_checked",
+    "notes": "0 为诊断进程退出码。数值观察失败，正式 optest 未在本轮运行。原始工作树差异与实际编译/launch 产物缺失，作用范围仅按报告登记。"
+  },
+  "provenance": {
+    "origin": "原执行 agent 的 round19 报告、原始 probe.log 和探针源码。本会话只做只读审阅与台账回填。",
+    "original_evidence_reviewed": true,
+    "notes": "原实验开始时刻和时区未知。started_at 是本次回填审阅的记录开始时间。此前历史任务 base_commit 72e4f51ecfac183ba30775017ecdbc8d52691286 与 round18 记录独立保留。"
+  }
+}
