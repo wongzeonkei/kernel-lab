@@ -147,6 +147,8 @@
 | "记录校验通过" | `validate_records.py` 认为记录内部自洽；不碰硬件、不复算性能 |
 | "冻结路径检查通过" | **记录里声明的** `implementation_paths` 没越界；不能证明实际 diff 没越界，需要看 `git diff --stat` 与 PR 文件列表 |
 | "CI 绿色" | 上面两项在 CI 上成立；不代表任何硬件验收 |
+| "KDA `validate` 通过" | 所写**契约**（`task.json` / `benchmark.json`）合法，且 CPU preflight 满足预期；**不代表验证了任何加速器环境**——没上设备、没有驱动、没有真实算子 |
+| "KDA `verify` 通过" | 必需文件存在且非空、记录结构自洽、任务相关预算与证据齐全（`optimize` 收尾时还比对 `final_result` 的一致性）。**不证明**原始测量真实可靠，也不证明同口径、同设备 |
 | "KDA 阻止写冻结路径" | KDA 是**运行后**哈希比对 + checkpoint 恢复，OpenCode 下没有文件系统沙箱；两者之间写入是可能发生的 |
 | "KDA 版本是 02dbebf7" | 这是**已评估固定版本**；远端分支当前头是另一个 commit，两者必须分开写 |
 

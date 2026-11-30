@@ -130,7 +130,20 @@ kernel-lab 的 `task.json` 描述"**这条任务是什么、到哪一步了**"�
 
 ## KDA 证据模型 vs 本仓库证据模型（回填的真正难点）
 
-`kernelpilot verify` 要求 7 个证据文件，缺一即退出码 2：
+### `verify` 实际检查什么（按源码，不按提示词概括）
+
+入口是 `verify_evidence(workspace, task=None, final_result=None)`
+（`scripts/kernelpilot.py:1352`）。它不是"只查文件在不在"，而是分四层，
+**层与层之间由传入参数决定**：
+
+| 层 | 触发条件 | 检查内容 |
+| --- | --- | --- |
+| A 必需文件 | 无条件 | 7 个文件必须存在且 `size > 0` |
+| B 记录结构 | 无条件（文件存在时） | `candidates.jsonl` 逐行解析，必须是对象且有 `id`/`hypothesis`/`correctness`/`decision`；`id` 不得重复；`correctness ∈ {pass,fail,not_run}`；`decision ∈ {keep,revise,reject}`；`revise`/`reject` 必须带 `reason` 且 `rollback ∈ {restored_best,not_needed,failed}`；`keep` 必须 `correctness == pass`。`benchmark.csv` 必须有表头、必须含 `candidate` 与 `shape` 两列、必须至少有一行数据 |
+| C 任务相关 | `task is not None` | 候选预算：`stop.max_candidates` 与实际尝试数（候选 id 去掉 `baseline`）比较；TLE 评估证据；`runs/analysis-capabilities.json` |
+| D 结果一致性 | `task is not None` **且** `final_result is not None` | `final_result.best_candidate` 必须在候选记录里；该候选最后一条记录的 `correctness` 必须是 `pass`；`final_result.correctness` 必须是 `pass`；用 `evaluate_goal()` 从 `benchmark.csv` 重算目标是否达成；重算结果与 `final_result.target_reached` 必须一致 |
+
+7 个必需文件是：
 
 ```text
 docs/draft.md
@@ -142,18 +155,62 @@ runs/candidates.jsonl
 runs/benchmark.csv
 ```
 
-kernel-lab 的 `run.json` 一个都不需要。所以两边说的"证据"不是同一个东西：
+### 两个入口的实际差异
+
+| 入口 | 源码位置 | 传参 | 覆盖 |
+| --- | --- | --- | --- |
+| `kernelpilot verify`（独立命令） | `:1943-1951` | `verify_evidence(workspace, task)` | **A + B + C**，不含 D |
+| `optimize` 收尾 | `:1733` | `verify_evidence(workspace, task, final_result)` | **A + B + C + D** |
+
+也就是说：**独立跑 `verify` 不会检查"最佳候选是否通过正确性"和"目标是否真的达成"**，
+那两项只在 `optimize` 收尾、手里有结构化 `final_result` 时才做。把 `verify` 的绿色
+读成"这次优化的结论是对的"是错的——它连结果文件都没读。
+
+### 两处容易高估的地方
+
+1. **TLE 证据检查对合规契约实际不生效。** `:1374` 读的是
+   `task.get("extensions", {}).get("tle", {}).get("policy")`，即**顶层** `extensions` 下的
+   `.policy`；而 schema 与其余代码（`:566`、`:2000`）用的是
+   `task["analysis"]["extensions"]["tle"]` 这个策略字符串。按 schema 写的契约在顶层没有
+   `extensions`，取到的永远是默认值 `disabled`，该分支不会进入。
+2. **即使进入了，缺文件也不会报错。** `load_tle_assessment()` 在文件不存在时返回 `None`
+   而不抛异常，所以那一支只能抓到"JSON 非法 / 不是对象 / 指纹过期"，
+   抓不到"根本没做 TLE 评估"。
+
+结论：不要指望 `verify` 替你检查 TLE 证据。它查的是一组固定的产物与内部一致性。
+
+### 边界：结构与一致性 ≠ 测量可信
+
+上面 A–D 全部通过，只能说明：**这 7 个文件在、格式对、彼此不矛盾**。
+它不能说明：
+
+- 计时是否用了同口径（warmup / 采样 / 统计量是否可比）；
+- 基线是否在同一设备、同一环境下测得；
+- `benchmark.csv` 里的数字是不是真的跑出来的；
+- 候选有没有偷偷改测试或 benchmark 脚本（那是 `compare_forbidden()` 的哈希比对，
+  属于另一条路径，且是**运行后**的事后检测）。
+
+本仓库的 `validate_records.py` 同样只能查"记录内部自洽"。两边都不做测量审计。
+
+### 与 kernel-lab 的差异
+
+kernel-lab 的 `run.json` 一个都不需要这些文件。所以两边说的"证据"不是同一个东西：
 
 | 维度 | KDA | kernel-lab |
 | --- | --- | --- |
 | 单位 | 一次完整优化任务的运行目录 | 一轮一个决策 |
 | 形态 | 固定路径的 7 个文件 | 任意 `evidence[]` 指针（含哈希与可达性） |
-| 门禁 | `verify` 检查文件存在且非空 | `validate_records.py` 检查指针与声明是否自洽 |
+| 门禁 | A 存在性 / B 结构 / C 预算与工具证据 / D 结果一致性（按入口启用） | `validate_records.py` 检查指针与声明是否自洽 |
 | 能否自动互转 | **不能** | 需要人工映射，且映射不上时必须写 `null` |
 
 本轮的回填演练（`synthetic-kda-contract-drill`）就卡在这里：CPU 演练里这 7 个文件都不存在，
 所以只映射了**命令与退出码**，`tests` 与 `performance` 全部保持 `null`。
 这不是遗漏，是边界。
+
+> 演练实录里记录的是那次运行的**原始输出**（退出码 2，只列出 7 个缺失文件）。
+> 那是因为该契约把 C 层的可选检查都关了（`analysis.*` 全 `disabled`、
+> `stop.max_candidates=1` 而尝试数为 0），B 层又因为没有文件而无从检查——
+> 不是 `verify` 只有这一项检查。
 
 ## 尚未验证的能力
 
@@ -166,9 +223,20 @@ kernel-lab 的 `run.json` 一个都不需要。所以两边说的"证据"不是�
 5. `optimize` 的编排与提示词注入（会调用模型 API，本轮禁止）。
 6. `workflows/kernel-optimization.yaml` 的实际编排语义。
 7. 任何 backend profile（`cuda-sm90` 是仓库内唯一一个；`gcu` / `iluvatar` 均不存在）。
-8. 端到端的"候选 → 测量 → 回填"通路 —— **没打通**。
+8. 端到端流程（候选 → 测量 → 回填）。边界要说清，不要笼统写成"需要真实设备"：
+   - 本轮**只完成了契约层演练**（契约合法 + CPU preflight 通过 + prompt/strategy/verify 能跑）；
+   - `run`（correctness / benchmark / profile）、`checkpoint`、测量结果回填**尚未验证**；
+   - 这些流程**可以**先用明确标为 CPU / synthetic 的样例继续检验，
+     但"能跑通"这件事仍然只能由**实际执行**来证明，不能因为它在 CPU 上应该没问题就算已验证；
+   - 对 S60、天数等加速卡的**正确性与性能验收**，必须在对应设备与对应环境完成。
 
-## 回填流程（形态已定，通路未打通）
+   "未验证"不等于"不可用"；"可以进一步验证"也不等于"已支持"。
+
+   > 口径说明：本轮演练的两份实录（`evidence/synthetic-kda-contract-drill-*.md`）
+   > 里写的是当轮更简的说法（"未打通 / 需要真实设备"）。实录是**当轮观察的时间戳记录**，
+   > 不改写；能力的当前口径以本节为准。
+
+## 回填流程（形态已定，流程本身未验证）
 
 ```
 独立算子工作区                      kernel-lab

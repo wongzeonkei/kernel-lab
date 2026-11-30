@@ -18,9 +18,9 @@
 | 目录、格式、校验器、索引器 | 已实现并在本机与 CI 跑通 |
 | 离线测试 | 已实现，见 `tests/` |
 | 三个项目技能 | 文件与配置层已验证；**正文是否被 agent 加载未验证**；本轮为人工读取并应用，见 `skills/README.md` |
-| KDA 契约层入口（help / init / prompt / validate / strategy / verify） | 已在**无设备 CPU** 环境实测，含两条受控失败，见 `evidence/synthetic-kda-contract-drill-dryrun-transcript.md` |
+| KDA 契约层入口（help / init / prompt / validate / strategy / verify） | 已在**无设备 CPU** 环境实测，含两条受控失败，见 `evidence/synthetic-kda-contract-drill-dryrun-transcript.md`。`validate` 通过只证明**所写契约合法且 CPU preflight 满足预期**，不代表验证了任何加速器环境 |
 | KDA 设备侧入口（discover-tools / assess-tle / run / remote / optimize） | 未执行 |
-| 端到端回填（候选 → 测量 → 记录） | 未打通，需要真实设备与真实算子 |
+| 端到端流程（候选 → 测量 → 记录） | **未验证**：本轮只完成契约层演练；`run`、`checkpoint`、测量结果回填均未验证。这些流程可以先用明确标为 CPU/synthetic 的样例继续检验，但能否跑通仍需实际执行证明；S60、天数等加速卡的正确性与性能验收必须在对应设备与环境完成 |
 | 设备执行（S60 / BI-V150 / H800） | 未接入 |
 
 ## 权威数据与派生数据
