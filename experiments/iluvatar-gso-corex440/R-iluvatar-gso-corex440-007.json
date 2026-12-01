@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-007",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 26,
+  "started_at": "2026-12-01T01:10:33+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": "bfbe4e4202b862d0b9b0a53851064aa00303666f39d81c88f03eb5470daed25a",
+    "branch": "cand/iluvatar-fp64-pack-logprobs"
+  },
+  "hypothesis": "若把 round 25 离线验证过的完整整数域转换 C3（源码 sha256 197da11f…）装进独立工作树 r6（HEAD 停在 C1 提交，C3 以未提交改动存在），并在落实五项修正的树外回归脚本（输出期望只用 out_view 自身元数据并核对实参 stride；strided 与输入不变性走原始 int64 存储与整数地址回读、不经 FP64 contiguous；同步异常不吞；CPU 模型不调参考函数；CPU/设备/自证/覆盖/未执行分类计数）上执行一次设备回归，则 C3 能在 BI-V150 上通过已执行覆盖内的候选诊断回归（含全部 60 临界位型逐位型与调优/委托契约），同时保持布局、调优和非 FP64 委托契约。",
+  "changes": [
+    "新建独立工作树 <DATA>/repos/FG-vllm-cand-r6（git worktree add --detach … 12e1599634bc7552f5a82be3cc3e77e1c5ceded1，HEAD=C1 提交本身，不把旧 HEAD 称为 C3 提交）；C3 以未提交改动装入，git status 恰 1 行 M src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py，vs C1 = 466 insertions/297 deletions 单文件，vs 基线 = 466 insertions 纯新增，公共文件零改动；装机文件 sha256 双向核对 = 197da11f07c1904f6bb88c9490609069dd02aaf73747fa8347ed9e9a1205b048（round 25 验证份逐字节一致）。",
+    "新写树外回归脚本 <RUN_DIR_R26>/regress_c3.py（sha256 12809151…）落实任务书五项修正：① rebuild_expected_probs 只用 out_view 的 (shape, stride, storage_offset)，显式核对 case.args[3] 输出 stride 实参 == out_view.stride(0)、末维 stride 必须 1，修掉 round 24 的源 stride 误用；② make_f64_payload_v2 返回 (f64 视图, dev int64 整块, proof, flat 含 17 哨兵) 四元组，自证三步 = dev.cpu() 整块回读 + CPU 独立整数地址 dev[addrs] gather + 指针算术元数据，输入不变性 torch.equal(dev.cpu(), tensor(flat))，全程无 FP64 contiguous、无数值转换；③ sync() 不吞异常（traceback 落盘 + 置 ABORT + raise）；④ A3 纯 CPU 段与双参考隔离，CPU 模型不调用参考函数；⑤ record 带 cat ∈ {cpu, selfcheck, dev, coverage, skip} 分类计数，任何 FAIL 置 ABORT，后续用例记 SKIP 未执行（首错停止纪律）。另设 R26_A_ONLY=1 开关：只跑 A 段 CPU 自检不触碰设备（新改脚本部分先 CPU 自检、通过后直接提交设备、不重做已有效的离线实验）。",
+    "脚本自检迭代：A6 首跑 FAIL（rebuild==ideal:False）根因 = ideal 初始化沿用 round 25 expected_block_r25.py 的错误注释把 0xBF600000 当 −123.0 的 f32 位型（实为 −0.875；真值 0xC2F60000 由 store.fill_(-123) 写入，两边未写区域不同源）；修复为 struct 实算 NEG_SENT 后 A 段全过（A_ONLY_RC=0）。附带勘误记入 round 25 资料：该注释错误不改变其布局结论（两边同源）。",
+    "容器 r26_c3 非特权自建（--network host 沿用宿主 docker0 损坏规避；--device /dev/iluvatar6 + /dev/itrctl；CUDA_VISIBLE_DEVICES=0/ILUVATAR_VISIBLE_DEVICES=0；容器内 GPU 0 = 物理卡 6 UUID <GPU_UUID_PREFIX>…）；容器内恢复 pytest 9.2.0（round 24 已验证方式）。C3 不提交、不推送、不开 PR；公共 hook 未应用；公共测试/benchmark/参考/分派/CI/依赖/底层运行栈零改动。"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "docker exec r26_c3 bash <RUN_DIR_R26>/run.sh（内部：timeout --kill-after=5s 600s env PYTHONPATH=\"/opt/flagtree:<REPOS_ROOT>/FG-vllm-cand-r6/src:<REPOS_ROOT>/FG-vllm-cand-r6\" /flagos/bin/python3 -u <RUN_DIR_R26>/regress_c3.py 2>&1 | tee <RUN_DIR_R26>/regress_c3.log；外层 SSH 经 bastion 跳转，stdout 另经 tail -120 捕获）",
+      "exit_code": 1,
+      "note": "本轮唯一一次设备执行：单 GPU Python 进程（脚本自报 pid=242）、脚本耗时 10.2 s、外层 wall 13 s、SSH_EXIT=0。结果记录总数 113（OK=92 FAIL=1 SKIP=20）。设备结果检查 75/75 全过：调优契约 2（公共实现 f32 与 C3 委托 f32 正常入口均可用，best=BLOCK_ROWS:1, WARPS:1；tuned_configs 9 条原样）、n1k1c1 7（round 19/23 原始失败值 0xBFE5DCF6E0000000→0xBF2EE7B7、−0→0x80000000、±Inf、NaN→0x7FC00000、全临界位型混合、调优入口 best=BLOCK_ROWS:32, WARPS:1）、全部 60 个临界位型逐位型（含 2^-149→0x00000001、2^-150 tie→0x00000000、−0、±Inf、±NaN 符号一致、0x7FFFFFFFFFFFFFFF→0x7FFFFFFF、上溢阈值区→0x7F800000；ids=OK probs=OK 输入不变=True 全过，零符号与其他位型诊断分别记录）、specials 6（ragged br1/br2、全临界位型 br1/br2/br4、src_short w3）；覆盖统计 60/60；CPU 检查 14/14；B0 环境（torch 2.7.1/triton 3.6.0/BI-V150 OAM/pytest 9.2.0 真实模块）与 B1 绑定级命中（链 A/链 B True）自证通过。唯一 FAIL = specials/src_short(c8,w0) 造数自证(v2) storage=True gather=True meta=False elem=8——根因 torch 2.7.1 对 numel=0 张量 data_ptr() 返回 0（w0→载荷 shape (6,0)），meta 指针算术等式必然失败；属脚本自证对空载荷的边界缺陷，kernel 未执行该用例、非候选缺陷。按首错停止纪律停止：20 项标未执行（specials 调优入口、packrank×6、empty×2、strided v2×2、512×4×1025、dtype×3、benchmark 真实路径×5），未重跑。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r26_c3 bash -lc \"cd <RUN_DIR_R26> && R26_A_ONLY=1 FG_REPO=<REPOS_ROOT>/FG-vllm-cand-r6 timeout --kill-after=5s 180s env PYTHONPATH=/opt/flagtree:<REPOS_ROOT>/FG-vllm-cand-r6/src:<REPOS_ROOT>/FG-vllm-cand-r6 /flagos/bin/python3 -u regress_c3.py 2>&1 | tail -25; echo A_ONLY_RC=${PIPESTATUS[0]}\"（A 段最终轮，重传修复版脚本 sha256 12809151… 后执行）",
+      "exit_code": 0,
+      "note": "A 段 CPU 自检（不触碰设备）：A1 语法+哈希硬核对（sha256=197da11f…）、A2 双参考 59 样本、A3 CPU strided 语义、A0 绑定、A4a-A4g 适配器定位 7/7、A5 torch-CPU 收窄≡双参考 60 位型、A6 期望重建（rebuild==ideal:True 扰动可检出:True 哨兵可检出:True size=53 stride=9 off=3）、A7 v2 造数自证 CPU 干跑（storage/gather/meta/哨兵全 True）→ A_ONLY_RC=0。输出经 tail -25 截头（A1-A4a 的 OK 由流程到达 A4b+ 且退出码 0 佐证）。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r26_c3 bash -lc \"cd <RUN_DIR_R26> && R26_A_ONLY=1 …（同上命令形态）\"（A 段首轮，修复前脚本）",
+      "exit_code": 3,
+      "note": "A 段首轮自检：A6 失败（rebuild==ideal:False，扰动检出 True/True）——ideal 初始化把 0xBF600000 当 −123.0 位型（沿用 round 25 注释笔误，实为 −0.875），与 store.fill_(-123) 写入的真值 0xC2F60000 不同源。修复（struct 实算 NEG_SENT）后重传重跑见上一条（A_ONLY_RC=0）。两轮均为容器内 CPU 进程，不触碰设备。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r26_c3 bash -lc \"CUDA_VISIBLE_DEVICES= /flagos/bin/python3 -u <RUN_DIR_R26>/diag_w0.py\"",
+      "exit_code": 1,
+      "note": "首错根因诊断（容器内 CPU 进程，CUDA_VISIBLE_DEVICES= 空值隔离，不碰设备）：numel=0 场景 f64.data_ptr()=0 而 dev.data_ptr()=181543104、stride=(0,1)、storage_offset=0、untyped_storage 指针相等、meta data_ptr eq=False——确认 torch 2.7.1 对 numel=0 张量 data_ptr() 返回 0，脚本 v2 meta 检查在空载荷必然失败。脚本第二段（numel>0 对照）因 as_strided (6,3) 需 144 B > 136 B 存储抛 RuntimeError（diag 脚本自身小 bug，关键发现在其前打印）。首次尝试经 python -c 内联执行因三层引号转义失败（bash syntax error、EXIT=2、未跑任何 python），改为文件上传后执行。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / 驱动 4.4.0；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（Image=sha256:eef087a8beae5154096175eaf65c8fc8fee33b8d30ace659af6e0f5831538e55，与 round 24 同一镜像精确匹配）；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree）；pytest 9.2.0（容器内恢复，B0 阶段自报真实模块路径）",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "宿主 biv150-host-a（宿主时钟 UTC；SSH 经 <BASTION_HOST>:<BASTION_PORT> 跳转，用户名决定落地宿主，round 24 实际成功参数逐字复用、不猜别名）。容器 r26_c3 非特权自建：--network host（宿主 docker0 损坏的既有规避）、--device /dev/iluvatar6 与 /dev/itrctl、CUDA_VISIBLE_DEVICES=0/ILUVATAR_VISIBLE_DEVICES=0、-v <DATA>:/work；容器内 GPU 0 = 物理卡 6（UUID <GPU_UUID_PREFIX>…），物理卡 7 未使用；fuser -v /dev/iluvatar6 清理前后均无占用。r6 工作树独立于 r5（C2 原样未动）；基线树 FG-vllm-117c053 与主仓（detached 72e4f51）不动。收尾：容器已删除（docker ps 计数 0）、宿主无 regress_c3/run_r26 相关进程、物理卡 6 无残留。编译产物未保存：无编译失败、首错为脚本自证缺陷（非 kernel 编译/执行问题）、容器按清理要求删除。"
+  },
+  "implementation_paths": [
+    "src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py"
+  ],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行 pytest 测试套件，故计数全为 null（不用 0 冒充）。容器内 pytest 9.2.0 已恢复（真实模块），但本轮判据是自写树外回归脚本的 113 条记录：OK=92（CPU 检查 14 + 输入/环境自证 2 + 设备结果检查 75 + 覆盖 1）、FAIL=1（specials/src_short(c8,w0) 造数自证，脚本自证缺陷、kernel 未执行）、SKIP=20（首错停止纪律标未执行，含 benchmark 真实 make_case/run_candidate/check_case 路径 5 项）。官方 flagos-optest 两阶段未运行：公共接入未获授权。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮无任何计时（正确性回归轮），speedup 为 null：无同卡 vLLM 参考实现可作 baseline，也不以 CPU 或不完整公开数值代替。候选延迟不作性能验收。字段仅满足 schema 必填。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r26-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r26-fp64-c3-regression.md",
+      "sha256": "a9f3c296da78650846d0d717ad4e8f69c0a7ac2f42e0b7daf4be0947e78f2bcc",
+      "read": true,
+      "available": true,
+      "note": "本轮主报告：目标与范围、现场预检表（SSH 形态/宿主/驱动/镜像/卡映射/r6 建树与 C3 哈希双向核对）、五项修正落实表、A 段两轮自检（含 A6 位型 bug 与修复、round 25 注释勘误 0xBF600000→0xC2F60000）、容器与执行命令、分类汇总 113 条、调优契约、原始失败值翻正表、60 临界位型逐位型全表、specials 结果、未执行 20 项清单、首错三件套（输入/期望/实际位型）与 numel=0 根因、本轮定性（已执行覆盖零设备失败但不能宣称全过、不构成证伪）、保留与清理、产物哈希表"
+    },
+    {
+      "evidence_id": "ev-r26-regress-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/regress_c3.log（本地证据档案，未入库）",
+      "sha256": "431da24ce2229286c5c50ed22d02406fba604dda024f75b02b05dc6bffc72946",
+      "read": true,
+      "available": true,
+      "note": "28,398 B 设备回归 tee 正本（经 base64 通道从远端取回，哈希与远端一致）：进程号自报 pid=242、FG_REPO/RUN_DIR、A 段全量输出、B0 环境快照（torch/triton/device/acc/pytest/调优表 9 条）、B1 绑定级命中（链 A/链 B True + adapter.fp64/fp64_jit 对象）、B2 逐项结果（含 60 bp 逐位型行与 ref 位型）、首错行、20 项 SKIP、分类汇总、停止方式=首错停止纪律"
+    },
+    {
+      "evidence_id": "ev-r26-regress-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/regress_c3.py（本地证据档案，未入库）",
+      "sha256": "12809151504c2969f7539c086209275290c455bed2fc0b98257640b6d9b4e9d5",
+      "read": true,
+      "available": true,
+      "note": "51,220 B：五项修正 + R26_A_ONLY 开关的回归脚本；本地/远端/容器装机三向逐字节一致。已知边界缺陷（本轮首错根因）：make_f64_payload_v2 的 meta 检查在 numel=0 载荷上因 torch data_ptr()=0 必然 False——按纪律本轮不修不重跑，留待下一轮 CPU 侧修正（跳过空载荷指针算术或改用 untyped_storage 指针比对）"
+    },
+    {
+      "evidence_id": "ev-r26-run-sh",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/run.sh（本地证据档案，未入库）",
+      "sha256": "ae47ec9fd118cb4af79393d78f716dcbf18a68f9145bcdccf3d28f7479b8816f",
+      "read": true,
+      "available": true,
+      "note": "470 B，round 24 同构：FG_REPO=<REPOS_ROOT>/FG-vllm-cand-r6、RUN_DIR=<RUN_DIR_R26>、timeout --kill-after=5s 600s、PIPESTATUS 记 rc、tee 落日志"
+    },
+    {
+      "evidence_id": "ev-r26-cpu-ref",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/cpu_ref_f64_to_f32.py（本地证据档案，未入库；容器内 <RUN_DIR_R26>/ 副本逐字节一致）",
+      "sha256": "902e9d371524e2f3c7e93daac09ceb9c2491f063a7d14dd04746dd967f5e4679",
+      "read": true,
+      "available": true,
+      "note": "14,481 B：struct/Fraction 双参考，round 24/25/26 三轮逐字节一致；本轮由 regress_c3.py 的 A2/A5 阶段在同一设备进程内执行"
+    },
+    {
+      "evidence_id": "ev-r26-diag-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/diag_w0.py（本地证据档案，未入库）",
+      "sha256": "29487bc8913785cb34b5560df5d756e67c9635f56f4eff86871dd336e5f16d9b",
+      "read": true,
+      "available": true,
+      "note": "644 B numel=0 根因诊断脚本（容器内 CPU 进程执行，CUDA_VISIBLE_DEVICES= 隔离）；第二段 numel>0 对照存在自身 bug（存储越界），关键发现在其前打印"
+    },
+    {
+      "evidence_id": "ev-r26-diag-out",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/diag_w0_output.txt（本地证据档案，未入库）",
+      "sha256": "163ba49f55053d98df63fae5296d60d0dd892f6f151885c7f121ddd4b0553a59",
+      "read": true,
+      "available": true,
+      "note": "诊断原始输出（从会话转录恢复归档，文件头注记执行方式）：f64.data_ptr()=0 / dev.data_ptr()=181543104 / stride=(0,1) / storage_offset=0 / untyped_storage 相等 / meta data_ptr eq=False + 第二段 RuntimeError"
+    },
+    {
+      "evidence_id": "ev-r26-aonly-out",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/a_only_final_output.txt（本地证据档案，未入库）",
+      "sha256": "5737fc95eae325f6d49497ac19ad4a51cd83c55b00880ee4adb149996e0c9501",
+      "read": true,
+      "available": true,
+      "note": "A 段最终轮输出（从会话转录恢复归档，文件头注记两段实际命令）：A4b-A7 全 OK + A 段自检通过 + A_ONLY_RC=0；含首轮 A_ONLY_RC=3 的 A6 位型 bug 说明与 round 25 注释勘误"
+    },
+    {
+      "evidence_id": "ev-r26-devstdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/device_run_stdout.txt（本地证据档案，未入库）",
+      "sha256": "4d296606b6780b1f0630188a37f4d3a3e6c3df9c46b5e23d9966e0da5b639905",
+      "read": true,
+      "available": true,
+      "note": "SSH 侧设备运行捕获（tail -120 截头，文件头注记完整正本指向）：保留 regress_c3.log 中没有的 run.sh 尾行——耗时 10.2s 设备进程数 1 pid=242、[EXIT] rc=1 wall=13s、SSH_EXIT=0"
+    },
+    {
+      "evidence_id": "ev-r26-r6-final",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round26/r6_final_state.txt（本地证据档案，未入库）",
+      "sha256": "2c3384413f861464887038f87c6a14be030758dca5b45266831dd0c2fd521fd0",
+      "read": true,
+      "available": true,
+      "note": "结束时远端状态留档（清理后核实）：宿主名、容器 inspect（image sha eef087a8… 精确匹配/devices/net/priv）、fuser 前后无占用、r6 HEAD 12e1599 + 1 文件 M（C3 sha 197da11f… 复核一致、公共文件零改动）、r5（C2）原样、宿主无任务进程、容器删除后计数 0"
+    },
+    {
+      "evidence_id": "ev-r26-premainfo",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 evidence_2026-11-27/round26_premainfo.txt（本地证据档案，未入库）",
+      "sha256": "db33bad1d415f6d1c2cbcbde7eb518b8bac84ad84d8a7a30a84521f6c5030651",
+      "read": true,
+      "available": true,
+      "note": "r6 装机后 git 状态记录（precheck 阶段）：HEAD=12e1599、porcelain 1 行、diff stat vs C1/base"
+    },
+    {
+      "evidence_id": "ev-r26-c3-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/candidate/src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py（本地证据档案，未入库；与 r6 树装机文件逐字节一致）",
+      "sha256": "197da11f07c1904f6bb88c9490609069dd02aaf73747fa8347ed9e9a1205b048",
+      "read": true,
+      "available": true,
+      "note": "C3 源文件 466 行 / 20,223 B，round 25 归档、round 26 双向核对复用；c3_vs_base.diff（sha bfbe4e42…，472 行）与 c3_vs_c2.diff（sha 9b0a4555…）同在 round25/ 归档"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "no_decision",
+    "reason": "本轮回归未完成完整覆盖，候选既不能被接受也不能被证伪，故不判定 keep/reject。已执行覆盖内的证据：设备结果检查 75/75 全过，含全部 60 个临界位型逐位型（ids=OK probs=OK 输入不变=True，零符号与位型诊断分别记录）、调优契约未破（公共实现 f32 与 C3 委托 f32 正常入口均可用、tuned_configs 9 条原样、n1k1c1 调优入口可用）、round 19/23 原始失败值全部翻正（含 0xBFE5DCF6E0000000→0xBF2EE7B7、2^-149→0x00000001、2^-150 tie→0x00000000、−0→0x80000000、±Inf、±NaN 符号一致、0x7FFFFFFFFFFFFFFF→0x7FFFFFFF、上溢阈值区→0x7F800000）——C2 时代的窄化失败在 C3 上没有复现。未完成的原因：唯一 FAIL 是脚本自身造数自证在空载荷（w0→shape (6,0)、numel=0）场景的边界缺陷——torch 2.7.1 对 numel=0 张量 data_ptr() 返回 0，使 v2 meta 检查的指针算术等式必然失败（diag_w0.py CPU 诊断确认：f64.data_ptr()=0 而 dev.data_ptr()=181543104，storage/gather 自证均 True）；kernel 未执行该用例，不构成候选缺陷，也不构成候选证伪。按首错停止纪律停止后 20 项未执行，其中包括对候选判定的关键缺口：strided v2 自证与实际候选结果、benchmark 真实 make_case/run_candidate/check_case 路径（f64/min 的历史失败区）、packrank、空输入、512×4×1025、f16/bf16/f32 委托逐位（f32 委托与调优契约的入口级检查已过，但逐位级未跑）。按用户口径本轮不能宣称全过：成立的表述仅为「C3 在本轮已执行覆盖内通过候选诊断回归（设备结果检查 75/75）」。修复自证缺陷属 CPU 侧脚本修正（meta 检查对 numel=0 跳过指针算术或改用 untyped_storage 指针比对），按纪律本轮不修不重跑，需下一轮申请再跑补齐覆盖；正式验收仍由公共接入获准后的 /flagos/bin/flagos-optest 完成，baseline/speedup 继续为 null。C3 以 197da11f… 原样保留在 r6 工作树（未提交改动），C1 提交与 C2 工作树不动。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=not_run 指「本轮未形成可声明的正确性结论」，不是「什么都没跑」：唯一一次设备回归 rc=1（首错停止），按用户纪律与校验器口径（无 exit_code=0 的 correctness 命令且未运行测试套件）不声明 pass。已执行覆盖内的事实：设备结果检查 75/75 全过（含全部 60 临界位型逐位型、调优契约、委托契约入口、原始失败值翻正，ids=OK probs=OK 输入不变=True）+ CPU 检查 14/14 + B0/B1 自证 2 项；唯一 FAIL 为脚本造数自证在空载荷（numel=0）的边界缺陷（torch data_ptr()=0），kernel 未执行、非候选缺陷、不构成证伪；20 项未执行（含 strided v2、benchmark 真实路径、packrank、空输入、512×4×1025、dtype 委托逐位）。正确性结论留待下一轮修复自证缺陷后补齐覆盖再形成；正式验收未运行（公共接入未获授权）。performance=not_evaluated：正确性回归轮、无计时、speedup null。scope=within：改动只有 src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py 一个文件且以未提交改动存在于独立工作树 r6（implementation_paths 已列），公共文件零改动；回归/诊断/参考脚本全部在源码树外（<RUN_DIR_R26>）；未推送、未开 PR；round 24/25 旧证据未覆盖。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 经 bastion SSH 在 BI-V150 / COREX 4.4.0 上完成：现场预检（round 24 实际成功 SSH 参数从旧转录逐字恢复）→ r6 建树装 C3（哈希双向核对）→ A 段 CPU 自检两轮（首轮发现 A6 ideal 位型 bug 并修复）→ 唯一一次设备回归（单 GPU Python 进程 pid=242、10.2 s、rc=1 首错停止）→ 容器内 CPU 诊断 numel=0 根因 → 取证（tee 正本经 base64 通道取回）→ 清理（容器删除、卡 6 无占用、宿主无残留进程）。候选在独立 worktree /…/repos/FG-vllm-cand-r6，HEAD 停在 C1 提交 12e1599…，C3 为未提交改动（sha256 197da11f…），未提交、未推送、无 PR。",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 取本轮设备执行开始时间（2026-11-30T17:10:33Z = 北京时间 12-01 01:10:33，宿主时钟 UTC；从会话转录的命令时间戳换算）。本轮不产生公共 commit：主工作树与 117c053 基线树 0 行改动；r6 工作树 1 行未提交改动即 C3 本身。scp 因用户名含 # 被远端拒绝（invalid user name，与 ssh 行为不同），日志改经 base64 通道取回并双向核对哈希——此差异据实记录。设备运行的 SSH stdout 经 tail -120 截头（[HOST]/[IMAGE] 头部行未在捕获中），宿主与镜像信息以清理前 docker inspect/预检快照为准（r6_final_state.txt）。A 段首轮输出（A_ONLY_RC=3）与 diag 首次引号失败（EXIT=2、未跑 python）未单独落盘，从会话转录恢复的关键行记入 a_only_final_output.txt 与 R-007 本记录；round 25 expected_block_r25.py 的 0xBF600000 注释勘误（实为 −0.875；−123.0 真值 0xC2F60000）在本轮 A6 修复中发现并记入报告 §3，其归档文件按哈希保持原样未改。"
+  }
+}

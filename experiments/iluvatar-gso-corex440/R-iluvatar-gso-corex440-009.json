@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-009",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 28,
+  "started_at": "2026-12-01T10:15:49+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": "bfbe4e4202b862d0b9b0a53851064aa00303666f39d81c88f03eb5470daed25a",
+    "branch": "cand/iluvatar-fp64-pack-logprobs"
+  },
+  "hypothesis": "若仓库既有的后端注册/分派机制（runtime/backend/__init__.py 的 SpecOpRegistrar，经 flaggems_vllm/__init__.py 的 runtime.replace_customized_ops(globals()) 调用，从 _iluvatar/ops 与 _iluvatar/fused 包取顶层函数）能把 Iluvatar 后端的实现注入官方 optest 实际读取的路径，则只在 _iluvatar/ 目录内完成注册即可让官方 optest（7be0174）实际执行 C3，随后单次运行 optest 完成验收；若官方测试与生产链读取的实现来源（flaggems_vllm.ops.batch_shard 模块属性）不在注册机制的覆盖范围内，则后端内接入不可行，按约束交付阻塞结论并停止。",
+  "changes": [
+    "本轮零源码改动：r6 工作树开工/结束复核一致（HEAD 12e1599634bc7552f5a82be3cc3e77e1c5ceded1、porcelain 恰 1 行 M 即 C3、C3 sha256 197da11f…、diff --stat 466+/297- 单文件）；公共文件零改动；r27-public-hook.patch 未应用；未建容器、未占用 GPU、未运行 optest。全部工作为远端只读静态核对（cat/grep/sed）与本地文档产出。"
+  ],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "ssh（round24/26/27 已成功通道逐字复用）依次执行：git -C r6 rev-parse HEAD / status --porcelain / diff --stat；cat src/flaggems_vllm/runtime/backend/__init__.py；cat src/flaggems_vllm/__init__.py；cat src/flaggems_vllm/runtime/backend/_iluvatar/__init__.py 与 ops/__init__.py；grep -n replace_customized_ops src/flaggems_vllm/runtime/__init__.py；sed -n '70,82p' runtime/__init__.py；grep -n '^def |^class |^from |^import ' src/flaggems_vllm/ops/batch_shard.py；sed -n '1,60p' benchmark/test_batch_shard.py；sed -n '300,330p' benchmark/test_batch_shard.py；sed -n '1,60p' tests/test_batch_shard.py；grep -n 'flaggems_vllm|impl\\.' tests/test_batch_shard.py",
+      "exit_code": 0,
+      "note": "开工检查 + 静态分派核对（≤10 分钟，全部只读）。取证汇编 = round28/dispatch_audit_evidence.txt。核对结论：既有注册机制粒度为顶层包命名空间的公开算子名替换（SpecOpRegistrar.apply 的 self._globals[fn_name]=fn 是唯一写法，registry=flaggems_vllm/__init__.py 的 globals()，函数来源=_iluvatar/ops 与 .fused 包 __init__ 的 inspect.getmembers 顶层函数，先例 fused_add_rms_norm 等 12 个全为公开算子级）；官方 optest 两阶段（tests/test_batch_shard.py:23 与 benchmark/test_batch_shard.py:16 的 from flaggems_vllm.ops import batch_shard as impl，共用 run_candidate 的 getattr(impl, case.name) 于 benchmark:309）与生产链（ops/batch_shard.py:453 模块全局名）读取的都是 batch_shard 模块属性——不在注册机制覆盖范围内。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "本轮为仓库静态核对（远端只读），未触碰设备：未建容器、未占用 GPU（fuser /dev/iluvatar6 全程 rc=1）、未运行任何 GPU 进程。核对对象 = r6 工作树源码（基于基线 117c053 + C1 提交 12e1599 + C3 未提交改动）。",
+    "os": "ubuntu 24.04（x86_64，宿主侧；仅 SSH 只读访问）",
+    "notes": "SSH 通道 = round24/26/27 实际成功参数（<BASTION_HOST>:<BASTION_PORT>、用户名带 #、<SSH_KEY>、NumberOfPasswordPrompts=0），连接零失败；用户名全程带引号（round27 丢引号事故教训已固化）。optest 固定版本 7be01746703f93517b18cd123a73263aa6b8a994（与 r18 实录同一版本，行为=调度 pytest 子进程）。连接串与密钥路径未写入公开台账（本记录只存通道复用声明）。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行官方 optest 与任何测试（后端内接入路径被证实不可行，按任务书四此时不启动设备测试、不使用无效测试制造「官方通过」结果），计数全 null。round26（75 条）与 round27（22 条，rc=0）的既有诊断记录保持原归属、未重跑。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": "本轮零设备执行、无计时；baseline/speedup 继续 null（无同卡 vLLM 参考实现）。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r28-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r28-dispatch-audit.md",
+      "sha256": "7a9e8289c44ac13ec18b00c12b3ed1eff19d136e4345ec26b9968ff5f9fdec54",
+      "read": true,
+      "available": true,
+      "note": "本轮主报告：任务口径、开工检查表、既有注册机制代码依据（SpecOpRegistrar/replace_customized_ops/扩展点形态）、官方 optest 两阶段取实现路径逐行证据、生产调用链、合规路径穷举五项排除、阻塞结论四要素（绕过点/扩展点缺失/为何后端内无法解决/保持原样清单）、下一步需用户决策（公共侧单点绑定是唯一已知路径，已被否决）"
+    },
+    {
+      "evidence_id": "ev-r28-dispatch-evidence",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round28/dispatch_audit_evidence.txt（本地证据档案，未入库）",
+      "sha256": "72004a013f153c223b0d4648213e1f6c5547fe699cd11cd523d10ad648e0a275",
+      "read": true,
+      "available": true,
+      "note": "静态核对证据汇编：开工检查（HEAD/status/diff-stat/C3 sha）、SpecOpRegistrar 与 get_customized_ops 关键代码、registry 调用点（flaggems_vllm/__init__.py + runtime/__init__.py:75-77）、_iluvatar/ops/__init__.py 扩展点先例（12 个公开算子 re-export）、官方两阶段 import 与 getattr 逐行（benchmark:16/309/316、tests:23/342）、生产链（batch_shard:453）、合规路径穷举 a-e、零改动与零设备执行声明"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "在「只能修改 src/flaggems_vllm/runtime/backend/_iluvatar/、公共 hook 已被否决」的约束下，仓库既有后端注册/分派机制不能让官方 optest 实际执行 C3，本轮不启动设备测试并交付阻塞证据。证据链（全部为实际代码依据，静态核对于 r6 工作树，≤10 分钟）：① 既有机制 = SpecOpRegistrar.apply() 的 self._globals[fn_name] = fn 唯一写法，registry 为 flaggems_vllm/__init__.py 的 globals()（顶层包命名空间），函数来源为 _iluvatar/ops 与 _iluvatar/fused 包 __init__ 的顶层函数（先例 fused_add_rms_norm 等 12 个均为公开算子级替换），无模块属性级或私有 kernel 级替换通道；② 官方 optest（7be0174，r18 实录同版本）两阶段测试均以 from flaggems_vllm.ops import batch_shard as impl（benchmark/test_batch_shard.py:16、tests/test_batch_shard.py:23）取得模块对象，全部用例经 run_candidate 的 kernel = getattr(impl, case.name)（benchmark:309）读 batch_shard 模块属性（含 r18 基线唯一 benchmark 失败用例 test_gather_sampler_output_perf[_pack_logprobs_kernel] 与 tests:342 的 impl.gather_sampler_output），无一读顶层包名字——任务书预警「仅证明包顶层函数已替换不够」精确命中，且实测连顶层包替换都不相关；③ 生产调用链 gather_sampler_output(:521)→_gather_logprobs_tensors(:426)→_pack_logprobs_kernel[grid](:453 模块全局名) 同样读 batch_shard.__globals__；④ 合规路径穷举：_iluvatar/ops 定义后端版公开算子只写顶层包名（同名不同命名空间，官方测试读模块属性不命中）、定义 _pack_logprobs_kernel 只新增顶层包名字（该名本不导出）、在 _iluvatar 内改 batch_shard 模块属性 = monkeypatch（禁止）、影子模块/sys.modules 替换/导入器修改 = 暗中替换公共模块（禁止）、yaml 配置只能跳过或调参不能注入实现。结论：要让官方 optest 命中 C3 必须改变 batch_shard 模块内部的名字绑定——即修改公共文件 ops/batch_shard.py（r27-public-hook.patch 的单点绑定，公共 hook 申请已被否决）或在导入期对公共模块做属性赋值（明令禁止）。本轮保持原样：r6 HEAD 12e1599 + C3 未提交改动（sha 197da11f…）开工/结束复核一致、公共文件零改动、r27-public-hook.patch 未应用、C1/C2/C3 与全部旧证据保留、零设备执行（fuser /dev/iluvatar6 全程无占用）。不重复申请公共文件修改、不使用无效测试制造「官方通过」。C3 停留在「诊断覆盖补齐（round26 75/75 + round27 22/22）、未官方验收」状态；唯一已知官方验收路径 = 公共侧单点绑定获解禁后按 round27 补丁文档 §4 五步执行。baseline/speedup 继续 null。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=not_run：官方 optest 未运行——接入路径被证实不可行后按任务书四停止，不以任何替代测试或旧诊断记录冒充官方验收（round26/27 诊断记录保持原归属）。performance=not_evaluated：零设备执行、无计时。scope=within：本轮零源码改动（implementation_paths 为空；r6 状态开工/结束一致；公共文件零改动；未推送、未开 PR）。"
+  },
+  "provenance": {
+    "origin": "本机 2026-12-01 经 bastion SSH 对远端 r6 工作树做只读静态核对（通道 = round24/26/27 实际成功参数逐字复用，连接零失败，用户名全程带引号）：开工检查（git status/diff/C3 sha，确认起点固定无未知改动）→ 读 runtime/backend/__init__.py（SpecOpRegistrar 全文）→ 读 flaggems_vllm/__init__.py、runtime/__init__.py:75-77（registry 调用）→ 读 _iluvatar/__init__.py 与 ops/__init__.py（扩展点先例）→ 读 ops/batch_shard.py 结构（:521/:426/:453 调用链）→ 读 benchmark/test_batch_shard.py（:16/:309/:316）与 tests/test_batch_shard.py（:8-14/:23/:342，全部 flaggems_vllm 引用）→ 结束复核（r6 状态与开工一致、卡 6 无占用）。optest 行为依据 = r18 实录（同版本 7be0174，pytest 子进程调度，accuracy 119 例 + benchmark 含 _pack_logprobs_kernel perf 用例）。",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 取用户任务书下达时刻（2026-12-01T10:15:49+08:00）。本轮全程只读远端，无任何远端写操作；本地产出 = 主报告 + 证据汇编 + 本台账。连接串、密钥路径与内部身份信息未写入任何公开交付物（本记录仅存「通道复用 round24/26/27 成功参数」声明）。静态核对在任务书 10 分钟预算内完成；未触发任何停止条件以外的执行（无设备测试、无容器、无 optest）。 补记（2026-12-01 R29 追加，decision.reason 原文保持不改）：① 本轮证明的是「仓库既有的 SpecOpRegistrar 机制不能完成该私有 kernel 的分派」，不等于所有后端加载方案均不可行；reason 末句「唯一已知官方验收路径 = 公共侧单点绑定」应读作「在当时的授权边界内唯一可想到的路径」，不是穷举结论。② 用户已于 2026-12-01 接受另一条方案：公共源码文件完全不改，仅由 Iluvatar 后端加载流程显式替换指定的一个运行时 kernel 对象；该方案尚未实施、尚未在设备上验证，本记录不替它宣布可行。③ 上述更正与适用范围见 tasks/iluvatar-gso-corex440/errata.md 的 E4。"
+  }
+}

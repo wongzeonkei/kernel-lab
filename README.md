@@ -23,6 +23,34 @@
 | 端到端流程（候选 → 测量 → 记录） | **未验证**：本轮只完成契约层演练；`run`、`checkpoint`、测量结果回填均未验证。这些流程可以先用明确标为 CPU/synthetic 的样例继续检验，但能否跑通仍需实际执行证明；S60、天数等加速卡的正确性与性能验收必须在对应设备与环境完成 |
 | 设备执行（S60 / BI-V150 / H800） | 未接入 |
 
+## 先分清三件事（kind / status / record_class）
+
+每条记录有三个互不推导的维度。混用它们，就会把“任务收尾”读成“验收通过”：
+
+| 维度 | 字段 | 取值 | 回答的问题 |
+| --- | --- | --- | --- |
+| 工作类型 | `kind` | `adaptation` / `optimization` / `workflow_drill` | 这条任务想做哪类事 |
+| 任务进展 | `status` | `planned` / `in_progress` / `blocked` / `stopped` / `done` | 这一轮走到哪 |
+| 证据来源 | `record_class` | `actual` / `historical_report` / `synthetic` | 材料是从哪来的 |
+
+- **适配（adaptation）**：让算子在指定后端按官方入口跑对，并完成约定验收。
+  验收要分别回答六个问题：环境可用、能编译启动、官方入口命中、正确性符合、测速有效、契约性能准入。
+  私有 kernel 或诊断脚本通过，**不**替代官方验收。
+- **优化（optimization）**：在语义与正确性约束下，相对**固定基线**取得收益。
+  前提是已经验收通过；没有同卡参考基线时 `speedup` 保持 `null`，不估算。
+  未达目标可以有证据地停止——那是“用证据停下”，不是“优化成功”，也不是“优化失败”。
+- **流程演练（workflow_drill）**：只验工具链与执行器契约是否可用，不计入任何适配或优化成果。
+
+`status: done` 只表示这一轮收尾。索引**不**汇总“适配成功数 / 优化成功数”，
+因为现有字段不足以机器判定验收；能看的是 `verification` 的
+`correctness` / `performance` / `scope` 三项，它们也互不顶替。
+
+历史材料（别人跑的、早先跑的、只剩报告的）另建 `record_class: historical_report`
+任务承载：不改写原任务的 `actual` 身份，不伪造退出码，不把“打开原件成功”写成“执行成功”。
+
+完整规则见 `docs/workflow.md` §2.2–2.5（三独立维度、两类任务流程与衔接、转述材料怎么落账、两类填写示例）；
+本轮证据的勘误与“台账编号 ↔ 原始实验轮次”映射见 `tasks/iluvatar-gso-corex440/errata.md`。
+
 ## 权威数据与派生数据
 
 - **权威**：`tasks/<task_id>/task.json`、`experiments/<task_id>/<run_id>.json`、`evidence/`。

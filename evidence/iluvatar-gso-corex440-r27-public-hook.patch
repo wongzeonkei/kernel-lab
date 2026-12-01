@@ -1,0 +1,21 @@
+--- a/src/flaggems_vllm/ops/batch_shard.py
++++ b/src/flaggems_vllm/ops/batch_shard.py
+@@ -610,4 +610,18 @@
+         num_nans=num_nans,
+         num_sampled=num_sampled,
+         num_rejected=num_rejected,
+     )
++
++# --- Iluvatar FP64 载荷：只为这一个 kernel 做精确绑定（单点，无注册框架） -------------
++def _bind_pack_logprobs_kernel(default):
++    """非 Iluvatar 原样返回；Iluvatar 换成本后端实现。"""
++    if runtime.device.vendor_name != "iluvatar":
++        return default
++    from flaggems_vllm.runtime.backend._iluvatar.private_kernels import (
++        pack_logprobs_kernel_override,
++    )
++
++    return pack_logprobs_kernel_override(default)
++
++
++_pack_logprobs_kernel = _bind_pack_logprobs_kernel(_pack_logprobs_kernel)

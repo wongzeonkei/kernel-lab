@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-005",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 23,
+  "started_at": "2026-11-30T20:52:00+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": "12e1599634bc7552f5a82be3cc3e77e1c5ceded1",
+    "patch_sha256": "d286239423a59bb311612b5c3073952ece195a8d0d068fe7520ced15f1113bc0",
+    "branch": "cand/iluvatar-fp64-pack-logprobs"
+  },
+  "hypothesis": "若 round 22 的结论成立（零值出在 llvm.bi.load.kop.v1f64 这条 typed FP64 读取上），则把 _pack_logprobs_kernel 的载荷改按原始 int64 位型读入、位重解释成 float64 再转 float32，就能让 fp64 路径的输出与 CPU 精确位型逐位相等，且不改动 FP64 输入、FP32 输出、64 位载荷、stride、mask、无效源列 -inf 填充与整数索引语义；非 FP64 dtype 完全委托公共实现，逐字节不变。",
+  "changes": [
+    "新增 src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py：_pack_logprobs_kernel 的等价体（载荷走 int64 位型读入 + bitcast），覆盖 BLOCK_ROWS==1 与多行分支；_PackLogprobsFp64Dispatch 同时提供 kernel[grid] 与 kernel.jit_function[grid]，非 FP64 参数完全委托公共实现；只导出 PRIVATE_KERNELS={(模块全名, kernel 名): 工厂} 一张精确绑定表，不改写任何公共对象。",
+    "公共接入 diff 只写成申请（evidence/iluvatar-gso-corex440-r23-public-hook-proposal.md），未应用：主工作树与 117c053 基线树 git status 均为 0 行。"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "docker exec r23_probe bash /work/logs/r23/run.sh（内部：timeout --kill-after=5s 900s env PYTHONPATH=\"/opt/flagtree:<CAND>/src:<CAND>\" /flagos/bin/python3 -u <PROBE_DIR>/regress_r23_pack_fp64.py）",
+      "exit_code": 1,
+      "note": "最终一轮：START=2026-11-30T13:10:30Z、END=13:10:39Z，PROBE_RC=1、EXEC_RC=0，wall 9 s。SUMMARY checks=19 fails=3：16 项通过（含原失败形状 512×4×1025、BLOCK_ROWS 1/2/4、不规则计数、strided、源列不足/超出、PACK_RANK 宽窄边界、f16/bf16/f32 无回归），3 项失败中 2 项是 strided「真 f64」覆盖洞的测量口径、1 项是 specials（±inf/NaN）。负向对照成立：公共实现在 f64 上前 4×4 位型全 0x00000000。未运行官方 flagos-optest（公共接入未获授权）。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r23_probe ... /flagos/bin/python3 -u <PROBE_DIR>/probe_r23_specials.py",
+      "exit_code": 0,
+      "note": "最小探针（一个进程、两条极小 kernel、profile 0）：Q1 设备 int64 视图回读与输入逐位相同；Q2 不含 mask/where 的四行裸 kernel（i64→bitcast f64→f32）把 -0/+inf/-inf/NaN 输出为 0xc0000000/0x3f800000/0xbf800000/0x3fc00000；Q3 加 mask+where 后与 Q2 完全一致。据此把「载荷读取」与「f64→f32 收窄」分开。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r23_probe ... /flagos/bin/python3 -u <PROBE_DIR>/diag_r23_expect.py",
+      "exit_code": 0,
+      "note": "度量自查：证明上一轮 15/16 FAIL 来自回归脚本的 cu_num_logits 误写成常量（只有 req 0 被写入），不是候选缺陷。差异定位显示 ids 从 index 88（第 4 行，stride 22）起、probs 从 84（第 4 行，stride 21）起全部保持哨兵 -123。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / driver 4.4.0 / 内核模块 4.4.0；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree）/ flag_gems 5.3.5",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "单卡、非特权容器 r23_probe，只映射 /dev/iluvatar6 与 /dev/itrctl，--network host，shm 8g，<DATA>:/work；容器内该卡重编号为逻辑 0，回读 UUID 与物理卡 6 一致（UUID 及其前缀按公开材料规则不记录），物理卡 7 未使用。前置刷新：卡 6/7 均 68 MiB / 0 %。收尾：容器已删除，/dev/iluvatar6 与 /dev/iluvatar7 无进程占用（fuser -v 空），无残留 regress/probe 进程；宿主 shell 无 ixsmi（只在带设备映射的容器内可用），故收尾以设备节点无占用 + 无残留进程为准。"
+  },
+  "implementation_paths": [
+    "src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py"
+  ],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行 pytest 测试套件，故计数全为 null（不用 0 冒充）。树外回归是自写脚本的 19 项检查：16 通过、3 未通过；其中 2 项是 strided「真 f64」覆盖洞的测量口径问题，1 项是 specials 的 ±inf/NaN。官方 flagos-optest 未运行：公共接入未获授权，按规则不实施。benchmark.run_candidate+check_case 端到端未跑通（容器缺 pytest，补最小桩后卡在 benchmark/base.py 需要 pytest.hookimpl）。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮无任何计时（profile 0），speedup 为 null：无同卡 vLLM 参考实现可作 baseline，也不以 CPU 或不完整公开数值代替。字段仅满足 schema 必填。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r23-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r23-fp64-pack-candidate.md",
+      "sha256": "7931a62abece3d76511494971bc46b9b9d83745c4ec4e419d514618baf7b31c9",
+      "read": true,
+      "available": true,
+      "note": "本轮主转录：起点与环境、工作树保护、候选实现与两个 ABI 冲突、19 项树外回归结果表、非 FP32 加宽证据、裸 kernel 的决定性实验与位型对照、两处测量口径缺陷、命中证据（链 A/链 B 及各自局限）、预算超支记录、收尾、产物哈希、下一轮最小命题"
+    },
+    {
+      "evidence_id": "ev-r23-public-hook",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r23-public-hook-proposal.md",
+      "sha256": "f5c3727775b264f2e4c0cf62a3414edaf4c6ec941fceb36e3b5877fe5327b6c8",
+      "read": true,
+      "available": true,
+      "note": "公共接入申请（未实施）：三处 hunk 的具体 diff、后端局部注册不足的三条机制原因（包顶层命名空间 / 模块属性索引 / 调用点全局名）、5 个已识别调用方、受影响后端（其他后端空表直通）、5 步回归计划、回退方法、明确不做的三件事"
+    },
+    {
+      "evidence_id": "ev-r23-candidate-diff",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/candidate.diff（本地证据档案，未入库）",
+      "sha256": "d286239423a59bb311612b5c3073952ece195a8d0d068fe7520ced15f1113bc0",
+      "read": true,
+      "available": true,
+      "note": "12,405 B，`git diff 117c053..HEAD` 的完整后端候选 diff：单文件新增 297 行，无其他路径改动"
+    },
+    {
+      "evidence_id": "ev-r23-candidate-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/candidate/src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py（本地证据档案，未入库）",
+      "sha256": "13cc1c797c3b38b4adc1f3bbe3c3bda8148bc6f944b089648cefc4899ac297e9",
+      "read": true,
+      "available": true,
+      "note": "候选源文件 297 行。两个分支都把载荷按 int64 读入后 bitcast 回 float64；padding 列用 tl.where 填 f64 -inf（不用 other=<int64 位型>，因为该常量会被截断成 0）；FP64 路径绕过 tuner 走 jit_function + 固定 FP64_CONFIG"
+    },
+    {
+      "evidence_id": "ev-r23-regress-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/regress.log（本地证据档案，未入库）",
+      "sha256": "c8bb63c1a80716048bdc3c378876c97c4c3cf573c926e3cb18d9d3e31becc2b4",
+      "read": true,
+      "available": true,
+      "note": "9,076 B / 109 行：env、负向对照位型、19 项逐项 PASS/FAIL 与失败元素定位、每个 f64 用例的非 FP32 加宽比例、specials 位型、命中证据四行、SUMMARY 与 PROBE_RC，末行 END 时间戳"
+    },
+    {
+      "evidence_id": "ev-r23-regress-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/regress_r23_pack_fp64.py（本地证据档案，未入库）",
+      "sha256": "f3dab00925bdb1fc6beb29a05f97f910cb21726f9396a6fe7f6612c3c94cc318",
+      "read": true,
+      "available": true,
+      "note": "16,616 B：make/compare/launch/run_case + 命中证据 + pytest 最小桩；判据 rtol=0/atol=0/equal_nan=True 且比较整块 storage（含尾部 17 哨兵与行 padding）；失败时打印逐元素差异定位"
+    },
+    {
+      "evidence_id": "ev-r23-specials-probe",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/probe_r23_specials.py（本地证据档案，未入库）",
+      "sha256": "48e026a4c8b89b3da327e1c3ca0034c7390dce6b92757cc39ba4b43a1f9fd4a9",
+      "read": true,
+      "available": true,
+      "note": "2,914 B：Q1 设备位型回读、Q2 无 mask/where 的裸 kernel、Q3 加 mask+where 对照、CPU 参考位型。四行裸 kernel 即可复现非有限值的收窄错误，是「缺陷不在载荷读取路径」的关键证据"
+    },
+    {
+      "evidence_id": "ev-r23-diag-expect",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/diag_r23_expect.py（本地证据档案，未入库）",
+      "sha256": "e627b38d638bde19d44809f6d6ce21a3ec1d8e4d0bc97220973543af1809a3ce",
+      "read": true,
+      "available": true,
+      "note": "3,906 B：度量自查脚本，用已知通过的 f32 复现「公共实现与期望不一致」，并给出 ids/probs 的逐元素差异定位（第 4 行起全部保持哨兵），据此判定 cu_num_logits 误写"
+    },
+    {
+      "evidence_id": "ev-r23-run-sh",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/run.sh（本地证据档案，未入库）",
+      "sha256": "ed19ced85b6c6151e9bd33cea38c1281e0f88498c790a3e88ab98643175dbdbe",
+      "read": true,
+      "available": true,
+      "note": "468 B 固定命令形式：TRITON_CACHE_DIR、timeout 900s、PIPESTATUS 记录 PROBE_RC、START/END 时间戳"
+    },
+    {
+      "evidence_id": "ev-r23-artifacts",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round23/artifacts/r23_artifacts.tgz（本地证据档案，未入库）",
+      "sha256": "5503351cf0f161beae254e2351543a0f9c3c0e746c76a08fc310b88150544341",
+      "read": true,
+      "available": true,
+      "note": "14,330 B 整包（远端 /tmp/r23_artifacts.tgz 与本地逐字节一致）。另：triton_cache 本窗口 56 条目 / 3,679,743 B，多文件不折算单一哈希，未逐文件取哈希"
+    }
+  ],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "候选在「有限 FP64 载荷」上完全成立：19 项树外检查 16 项通过，包括 round 1 的原失败形状 512×4×1025、BLOCK_ROWS 1/2/4 两条分支、不规则计数下 `pos >= count` 的跳过、strided（行 padding 3 + storage offset 3）、源列不足（src_width=2/0/10，padding 列必须 -inf、ids 必须 0）、PACK_RANK 宽窄边界、以及 f16/bf16/f32 与公共实现逐位相同；载荷按「FP32 加宽 + 低 29 位随机非零位」构造，9 个 dense f64 用例都是 `比例 = 1.000000`，即不是 FP32 加宽值。负向对照同时成立：公共实现在同一 f64 用例上前 4×4 位型仍全 0x00000000。但**不能宣布整体正确**：specials 用例里 -0/+inf/-inf/NaN 被输出成 0xc0000000/0x3f800000/0xbf800000/0x3fc00000（-2.0/1.0/-1.0/1.5）。为定位，写了一个不含 mask、不含 where、只做 i64→bitcast f64→f32 的四行裸 kernel：同一批位型（设备侧 Q1 回读与输入逐位相同）在裸 kernel 下就已经被改写，加 mask+where 后与之完全一致，而 CPU 参考是 0x80000000/0x7f800000/0xff800000/0x7fc00000。故缺陷在 `fptrunc double -> float` 对 exp==0x7FF 与带符号零的收窄，与本轮改动的载荷读取路径无关，也不是候选引入的。既然公共契约要求 padding 列 -inf、NaN 透传，候选就无法宣称满足契约；同时它也不是「思路错误」——有限值部分逐位精确、原缺陷被修掉，因此判 blocked 而非 reject：保留候选提交与全部证据，等 fptrunc 这条独立缺陷有结论后再定去留。另记录两处非候选缺陷：① 上一轮 15/16 FAIL 全部来自回归脚本把 cu_num_logits 写成常量（只有 req 0 被写入），已用 f32 已知通过用例反证并修正，这是本轮最贵的教训——先证明度量对，再判被测对象；② strided 的「真 f64」覆盖有洞：f64 copy_ 进 strided 视图后低 29 位读回全 0（dense 为 1.0），两种截断位置无法区分且都不改变 fptrunc 结果，故 strided 两项计为未覆盖而非 PASS。命中证据只做到绑定级：链 B（benchmark 的 getattr(impl, name)）与链 A（_gather_logprobs_tensors.__globals__ 里的调用点全局名）在进程内安装后都为 True，但端到端未跑通（容器缺 pytest，补桩后卡在 benchmark/base.py 的 pytest.hookimpl），gather_sampler_output 的端到端要等授权后的官方 optest。公共接入仅提交申请（三处 hunk + 三条「为什么局部注册不够」的机制原因 + 5 个调用方 + 5 步回归 + 回退方法），未应用任何公共改动，也没有用后端导入副作用绕过授权。预算据实超支：用户给定一个候选、一个设备进程、30 分钟，实际 12:52–13:11Z 至少 11 次容器内 python 进程，其中大半用于修回归脚本与诊断 ABI 冲突。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=fail：19 项树外检查 3 项未通过（1 项候选侧 specials + 2 项 strided 覆盖洞），候选不能宣称满足 -inf/NaN 契约，算子整体仍不可用。performance=not_evaluated：profile 0、无计时。scope=within：改动只有 src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py 一个新增文件（implementation_paths 已列），未改 tests/、benchmark/、reference、conftest、CI、依赖、驱动或安装版编译器；回归与诊断脚本全部在源码树外；主工作树与 117c053 基线树 git status 均 0 行；GitHub 上传/推送/PR 按要求继续暂停。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 在 BI-V150 / COREX 4.4.0 上的一个设备进程内完成：树外回归 19 项 + 命中证据 + 一个 specials 最小探针；候选在独立 worktree/branch（/…/repos/FG-vllm-cand-r5，cand/iluvatar-fp64-pack-logprobs）上提交 12e1599…，未推送",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 取本窗口第一次容器内执行的时间（12:52Z ≈ 20:52 +08:00）。本轮不产生公共 commit：主工作树 72e4f51（detached）、117c053 基线树均 0 行改动。三处自我修正均据实记录：① 回归脚本 cu_num_logits 误写为常量，由 diag_r23_expect.py 反证后改为 cumsum，原始失败日志保留在会话记录里、修正后的脚本与日志一起归档；② specials 的输入构造曾用 torch.tensor(..., dtype=float64, device=cuda)，被本环境「Limited support for torch.double」静默清零，改为 CPU 建好再 copy_；③ 候选侧 other=<int64 位型> 被截断成 0，改为 other=0 + bitcast + tl.where，症状（只有 src_width < num_logprob_cols 的用例失败）与修复都在转录 §3.1 留档。另：R-…-004.json 的 environment.notes 与 r22 转录里的设备 UUID 已按公开材料规则移除（转录因此重算 sha256 = 621b7d47…，并已同步回 R-…-004.json 的 ev-r22-transcript），UUID 及其前缀不再出现在任何记录中。"
+  }
+}

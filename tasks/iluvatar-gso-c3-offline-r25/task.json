@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "task_id": "iluvatar-gso-c3-offline-r25",
+  "record_class": "historical_report",
+  "kind": "adaptation",
+  "title": "Iluvatar BI-V150 / COREX 4.4.0：C3 离线 CPU 模型验证的转述位（设备进程数 0）",
+  "operator": {
+    "name": "gather_sampler_output",
+    "source_repo": "FlagGems-vllm",
+    "baseline_ref": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_ref": null,
+    "workdir_hint": "C3 是未提交改动（源码 sha256 197da11f…），没有对应 commit；候选只在受控归档 round25/candidate/，未进任何远端工作树"
+  },
+  "target": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "language": "triton",
+    "logical_env": "corex 4.4.0（与 iluvatar-gso-corex440 同一镜像族）；**本轮未连接设备，设备进程数 0**",
+    "device_access": "none"
+  },
+  "semantics": "按 sampler 输出的 index 把 batch 内各序列被选中的 token id、rank 与 logprob 打包成连续张量（pack），并可反向解包（unpack）。不变量：被选中位置必须逐元素精确等于源张量对应元素；未选中/越界位置必须保持调用方给定的填充值；index 语义与 cu_seqlens（int32）边界不得改变；dtype 转换只允许在显式声明的精度通道内发生。",
+  "input_range": [
+    "FP64 通道的位型家族：f32 精确值、非精确值、tie 边界、上溢阈值区、f64 次正规/最小正规、2^-149 与 2^-150、±Inf、NaN、±0"
+  ],
+  "reference": "受控归档 round25/cpu_ref_f64_to_f32.py（独立参考，sha256 902e9d37…）",
+  "correctness_criteria": [
+    "本任务不产生算子级正确性结论：C3 是否在设备上正确，只能由 iluvatar-gso-corex440 在官方 flagos-optest 两阶段上判定",
+    "转录不得改写为实测：原件里的 78/78、5/5、10/10、PASS 都是纯 CPU 脚本结果，不是设备结果，也不是验收",
+    "不得因为本任务被标记为已闭合，就把它当作适配或优化成果计入统计"
+  ],
+  "paths": {
+    "allowed": [],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/"
+    ]
+  },
+  "goal": {
+    "metric": "无（转述位，不设性能目标）",
+    "unit": null,
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "本任务只为承载 round 25 的离线验证材料，没有同卡 baseline，也没有任何计时；speedup 保持 null。"
+  },
+  "budget": {
+    "max_rounds": 1,
+    "max_candidates": null,
+    "note": "一条转述记录即闭合；后续轮次一律记在 iluvatar-gso-corex440 名下"
+  },
+  "stop_conditions": [
+    "只转录原件已写下的内容；原件没有的数字、退出码、设备事实一律写 null 或明确未知，不补猜测",
+    "不重新执行原件中的脚本，不连接设备，不为凑齐字段补造命令"
+  ],
+  "status": "stopped",
+  "next_step": "本任务已闭合：材料已完整转录为 evidence/iluvatar-gso-c3-offline-r25-model-check.md。C3 后续的设备回归、诊断覆盖与官方 optest 验收一律在 iluvatar-gso-corex440 内推进；本任务不再新增轮次。",
+  "blocked_by": [
+    "材料性质：round 25 全程设备进程数 0，只有 CPU 模型与期望重建的验证，没有设备读数可转录",
+    "归属约束：run.record_class 必须与 task.record_class 一致，而 iluvatar-gso-corex440 的 record_class 是 actual；转录材料放进去就等于把转述写成观测，故独立建位",
+    "本任务不再推进：C3 的实机执行已由 iluvatar-gso-corex440 的 round 26/27 接续（诊断覆盖补齐，未官方验收）"
+  ],
+  "provenance": {
+    "origin": "受控归档 evidence_2026-11-27/round25/ 下的原件：RESULT_c3_offline.md（15,103 B，sha256 0336e907…）、c3_model.py/.log、expected_block_r25.py/.log、strided_plan_r25.py/.log、cpu_ref_f64_to_f32.py、candidate/src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py；均为本地证据档案，未入库",
+    "original_evidence_reviewed": true,
+    "notes": "2026-12-01 R29 转录：实际读到 RESULT_c3_offline.md 全文与三份脚本日志（c3_model.log 的逐样本表、expected_block_r25.log 的 5 用例 10 扰动、strided_plan_r25.log 的自检结论），并逐项复核了 ARCHIVE_MANIFEST.md 里的 sha256 与字节数（一致）。未读到的东西明确不写：原件没有记录三个脚本的命令行与退出码，本记录把 exit_code 全部留 null；原件没有设备读数，本记录不写任何设备结论。转录时新发现一处原件未提的注释错误（expected_block_r25.py 把 0xBF600000 注成 −123.0，实为 −0.875），已写进转录文件 §5。"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "kind": "adaptation",
+  "title": "Iluvatar BI-V150 / COREX 4.4.0：gather_sampler_output 实机适配（optest 原始产物在案）",
+  "operator": {
+    "name": "gather_sampler_output",
+    "source_repo": "FlagGems-vllm",
+    "baseline_ref": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_ref": null,
+    "workdir_hint": "FlagGems-vllm 固定 checkout（容器内 <FG_REPO>，HEAD 即 operator.baseline_ref）；kernel-lab 只做台账，不存源码"
+  },
+  "target": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "language": "triton",
+    "logical_env": "corex 4.4.0（runtime 4.4.0 与 driver 4.4.0 一致，内核模块 version 亦为 4.4.0）；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2，digest 前缀 sha256:cbb57608；python 3.12.13 / torch 2.7.1 / triton 3.6.0（FlagTree 0.6.1+iluvatar3.6）；容器只映射 1 张 BI-V150、非特权、非全 /dev",
+    "device_access": "granted"
+  },
+  "semantics": "按 sampler 输出的 index 把 batch 内各序列被选中的 token id、rank 与 logprob 打包成连续张量（pack），并可反向解包（unpack）。不变量：被选中位置必须逐元素精确等于源张量对应元素；未选中/越界位置必须保持调用方给定的填充值；index 语义与 cu_seqlens（int32）边界不得改变；dtype 转换只允许在显式声明的精度通道内发生。",
+  "input_range": [
+    "scenario：dense / ragged / pad / truncate / strided（optest accuracy 与 benchmark 实际覆盖）",
+    "n-k-c 组合（实测覆盖）：1-1-1、7-3-7、31-7-21、129-7-21、513-15-65、32-8-6、128-8-21、512-4-257、512-4-1025、128-8-25(strided)",
+    "logprob 列数：1、6、7、21、65、257、1025",
+    "dtype：float16 / bfloat16 / float32（accuracy 与 benchmark 均通过）；float64（benchmark 退化用例失败，见 round 1）",
+    "with_nans：False（logprobs 通道在源码中固定只用 False）",
+    "device_count=1（容器只映射一张卡，运行时重编号为逻辑 0）"
+  ],
+  "reference": null,
+  "correctness_criteria": [
+    "官方 flagos-optest 的 accuracy 阶段：本算子选中用例 failed=0 且 errors=0，且该 pytest 子进程退出码为 0（子进程退出码非 0 时不得声明通过，即使失败来自其他模块）",
+    "官方 flagos-optest 的 benchmark 阶段：其内置 check_case（rtol=0, atol=0, equal_nan=True）对每个被选中的 dtype 全部通过",
+    "被选中位置逐元素精确相等，未选中位置保持填充哨兵值（-123），不得用容差放宽或 NaN 等价替代",
+    "不得通过过滤失败用例、跳过 float64、放宽容差、删减 scenario 或加生产 fallback 来达成通过"
+  ],
+  "paths": {
+    "allowed": [
+      "src/flaggems_vllm/runtime/backend/_iluvatar/"
+    ],
+    "frozen": [
+      "tests/",
+      "benchmark/",
+      "reference/",
+      ".github/workflows/",
+      "requirements.txt"
+    ]
+  },
+  "goal": {
+    "metric": "optest benchmark Gems Latency（候选 kernel 自身的单次调用延迟）",
+    "unit": "ms",
+    "direction": "minimize",
+    "target_ratio": null,
+    "note": "本轮没有同设备 baseline（vLLM 参考不可用、Torch Latency 列全为 N/A），故不设目标值；加速比在拿到同卡基线前保持 null。"
+  },
+  "budget": {
+    "max_rounds": 8,
+    "max_candidates": null,
+    "note": "round 1（optest 两阶段）、round 2（fp64 单用例只读诊断）、round 3（三条极小 kernel 位型诊断，3 次 launch）、round 4（两条极小 kernel 位型诊断，2 次 launch）、round 5（一个后端候选 + 19 项树外回归 + 1 个 specials 探针，1 次提交、11 次容器内进程）、round 23（C1 + 19 项树外回归，多进程，据实记为超支）、round 24（C2 + 51 项树外回归，一个设备进程 15.5 s，加一次纯 CPU 归因）已用完；累计 6/8 轮。round 5 明确超出「一个设备进程」的约定，根因是度量脚本自身有缺陷却只在设备上试错才被发现；round 6 起恢复「一轮一个主要决策、一个设备进程」，round 24 守住（设备脚本 15.5 s / 单进程 / 无重跑）。"
+  },
+  "stop_conditions": [
+    "两个 pytest 子进程都拿不到退出码（例如连接中断且无自落盘 summary.json）时，先确认容器内 flagos-optest/pytest 是否仍在运行，不重复启动",
+    "没有同设备、同口径基线时，停止一切加速比结论，也不用跨卡或历史数据替代",
+    "修复若必须触碰冻结路径（tests/、benchmark/、vLLM 参考实现）或公共 ops/batch_shard.py，先停并取得明确授权，不得自行放宽容差、跳过用例或改参考",
+    "单轮超出预算（15 分钟只读诊断 / 30 分钟一次 optest）即停，保留现场并记录未完成项"
+  ],
+  "status": "blocked",
+  "next_step": "当前不启动设备执行，只做已授权的方法与记录工作。round 28 已证明：在「只改 src/flaggems_vllm/runtime/backend/_iluvatar/、公共 hook 被否决」的约束下，仓库既有 SpecOpRegistrar 机制不能让官方 optest 命中 C3（两阶段测试读的是 flaggems_vllm.ops.batch_shard 的模块属性，注册器只写顶层包公开算子名）。用户已接受一条新方案：公共源码文件完全不改，仅由 Iluvatar 后端加载流程显式替换指定的一个运行时 kernel 对象；该方案尚未实际验证，适用边界见 tasks/iluvatar-gso-corex440/errata.md 的 E4。下一轮（若继续）只做一个决策：按该授权方案实施，并用官方 optest 两阶段确认是否真的命中 C3；实施前先核对编号，避免与该轨道已占用的 round29 冲突。",
+  "blocked_by": [
+    "官方验收未完成：C3 只到「诊断覆盖补齐」——round 26 已执行覆盖 75/75、round 27 补跑 22/22，是两次独立执行，不合并成一次全量运行，也不等于官方 optest 通过；`verification.correctness` 仍是 not_run，没有 exit_code=0 的官方 pytest 子进程",
+    "分派未打通：round 28 已证明原注册机制（SpecOpRegistrar 只写顶层包公开算子名）不能完成该私有 kernel 的分派；这不等于所有后端加载方案均不可行。已获授权的新方案（公共源码不改，仅由 Iluvatar 后端加载流程显式替换一个运行时 kernel 对象）尚待实际验证，本轮不实施",
+    "缺 vLLM 参考实现（REFERENCE_KERNELS 为空、Torch Latency 全为 N/A）⇒ 没有同卡基线，speedup 保持 null；不用跨卡或 CPU 数值替代",
+    "C3 身份要两件一起写：候选工作树 HEAD 停在 C1 提交 12e1599…，C3 是未提交改动（源码 sha256 197da11f…）。只引 HEAD 会把 C3 说成已提交实现",
+    "round 27 归档的 22 个编译产物目录没有「目录 → 用例」映射，且源码身份是 C3 而不是 round 18 的公共实现；不能当作「目标用例的产物」引用",
+    "strided 的「真 FP64」覆盖已在 round 27 的 v2 造数路径上通过（int64 gather + 指针算术，输入自证与候选结果分别核对），但：① 它仍是树外诊断，不构成官方验收；② 早期把它归因为「设备 as_strided 行为」的说法已撤回（round 24 附录 B、round 25 §2.2、errata E8），真因未定性，只是不再阻塞判定"
+  ],
+  "provenance": {
+    "origin": "本机 2026-11-30 两轮真机执行的原始产物：官方 flagos-optest 的 RUN_DIR 七份文件（summary.json 与 gather_sampler_output/ 下 accuracy/performance 的 stdout/stderr/result.json）与 FP64 单用例探针日志；本地副本在证据档案 evidence_2026-11-27/round18、evidence_2026-11-27/round19",
+    "original_evidence_reviewed": true,
+    "notes": "本任务在 corex4.4.0 上重新建立，理由是既有任务 iluvatar-gather-sampler-output 为 corex5.0.1 的转述级记录（record_class=historical_report、无原始产物、device_access=none），其 record_class 必须与本任务的 run 一致，无法就地升级为 actual。旧任务的 baseline_ref=72e4f51… 与 target.logical_env 保持原值未改；本任务 baseline_ref 记录的是实际运行起点 117c053…，candidate_ref 为 null（两轮均未改任何算子代码）。 记录归属与勘误（2026-12-01 R29 追加）：① round 21–28 的七条记录（003–009）已回填，台账 round 字段与原始实验轮次的对应关系见 tasks/iluvatar-gso-corex440/errata.md 的 E6；② round 25 的 C3 离线 CPU 模型验证不并入本任务，另建 historical_report 任务 iluvatar-gso-c3-offline-r25 承载（本任务的 run 必须与 actual 一致，转录材料不得冒充观测）；③ 本任务与外部报告的已更正结论见 tasks/iluvatar-gso-corex440/errata.md。"
+  }
+}

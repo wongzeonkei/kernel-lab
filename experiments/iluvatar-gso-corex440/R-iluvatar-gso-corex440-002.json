@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-002",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 2,
+  "started_at": "2026-11-30T18:13:32+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "round 1 首错的用例（_pack_logprobs_kernel，n=k=c=1，dense，float64）在“输入回读”这一层没有差异；若输入回读无差异且期望构造无差异，则首个可见偏差出现在候选执行至输出回读之间；若输入回读先出现差异，则缺陷在数据构造或 H2D 拷贝链路。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "timeout --kill-after=5s 180s env PYTHONPATH=\"/opt/flagtree:<FG_REPO>/src:<FG_REPO>\" /flagos/bin/python3 -u <PROBE_DIR>/probe.py",
+      "exit_code": 0,
+      "note": "PROBE_RC=0（由 run.sh 的 ${PIPESTATUS[0]} 回显，未落盘到 probe.log），wall time < 60 s。探针只读调用 benchmark.test_batch_shard 的 make_case / run_candidate，run_candidate 仅 1 次，一个设备进程、一个 FP64 用例。镜像无 pytest 且本轮禁改依赖，故在内存中注入 pytest 占位模块（sys.modules，不写文件、不装包）。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / driver 4.4.0；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（Id 前缀 sha256:eef087a8，与 round 1 同一镜像）；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree）",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "与 round 1 同镜像、同 checkout、同物理卡；容器只映射该卡节点与 /dev/itrctl，非特权。容器内该卡为逻辑 0。本轮未重跑 FP32、未跑全量 optest/benchmark、未装 vLLM、未追加 IR 实验。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "本轮未运行测试套件：探针只对单个用例调用了一次 make_case + run_candidate，不构成 pytest 运行，也不产生 passed/failed/skipped 计数。不用 0 冒充“已执行且全过”。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮无任何计时：run_candidate 只执行一次用于取值与哨兵检查，没有 warmup、没有多轮采样，不产生可用的延迟数字。字段仅满足 schema 必填项，取值表示未测量。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r19-transcript",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r19-fp64-probe.md",
+      "sha256": "8fb6b828f9d7957a35ee736322baf5335faa8e31deae87544a0c110c80192911",
+      "read": true,
+      "available": true,
+      "note": "四组取值、哨兵、分段排除与“未证明部分”的脱敏转录；主机名/UUID 已移除"
+    },
+    {
+      "evidence_id": "ev-r19-probe-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round19/probe.log（本地证据档案，未入库）",
+      "sha256": "69e3c13eff635e0f2abb8307c6135448da324094e382a462bd446ca71d654d54",
+      "read": true,
+      "available": true,
+      "note": "探针完整 stdout/stderr：BLOCK_SIZE=1 / PACK_RANK=False / USE_LAYOUT=False、args dtype/shape/stride、四组取值、尾部哨兵 uniq=[-123.0] n=17、判定位 WRITTEN_AS_ZERO"
+    },
+    {
+      "evidence_id": "ev-r19-probe-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round19/probe.py（本地证据档案，未入库）",
+      "sha256": "3a10633c5b03fa2f4aa37c38216cf2664e50807b8f10bb74c2642ddf63b3bda3",
+      "read": true,
+      "available": true,
+      "note": "探针源码：固定 make_case 参数、独立期望重建（seed=19，randint→randn→randint 的 CPU 顺序）、哨兵写入与回读、pytest 内存占位"
+    },
+    {
+      "evidence_id": "ev-r19-report",
+      "kind": "summary_report",
+      "location_type": "controlled_store",
+      "location": "受控归档 round19 诊断报告（本地证据档案，未入库）",
+      "sha256": "b329c15fa2c14bc3eed6a1c770b4680fb183065bd6294beb259380bde26dd9ba",
+      "read": true,
+      "available": true,
+      "note": "本轮诊断报告全文，含源码两行（tl.load ... other=-inf / tl.store ... logprobs.to(tl.float32)）与“未区分 load 与 cast”的显式声明"
+    }
+  ],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "首个可见偏差已定位：输入回读逐位相等、独立期望与 case.expected 相等、执行前该槽位是哨兵 -123.0，而 run_candidate 之后变成 0.0，ids 通道 [23645, 6419] 正确、两块输出尾部 17 个哨兵未被破坏 —— 说明写入发生了（不是掩码未命中），写进去的是 0.0，范围收到候选的 float64 通道。但本轮只诊断不写补丁，尚未区分 tl.load(float64) 返回 0 与 to(tl.float32) 降位返回 0，故停在需要最小判别实验的边界。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=fail 指该用例已知错误且本轮再次复现（候选写 0.0，期望 -0.6832231879234314），不是“本轮新引入的回退”。performance=not_evaluated：只执行 1 次 run_candidate 用于取值，无计时。scope=within：只读调用既有 benchmark 与算子实现，未修改任何仓库文件，未改 tests/benchmark/参考。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 的 FP64 单用例只读探针（探针源码 + probe.log + 诊断报告），本地副本在受控证据档案 round19/",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 由探针日志目录名（容器内时钟 10:13:32）换算为 +08:00。本轮不产生新的 commit：checkout 保持 117c0534320c8501e9b099447453d8e059204320、dirty 0。"
+  }
+}

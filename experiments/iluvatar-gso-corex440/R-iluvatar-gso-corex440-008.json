@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-008",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 27,
+  "started_at": "2026-12-01T09:44:37+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": "bfbe4e4202b862d0b9b0a53851064aa00303666f39d81c88f03eb5470daed25a",
+    "branch": "cand/iluvatar-fp64-pack-logprobs"
+  },
+  "hypothesis": "若把 round 26 首错的脚本自证边界缺陷（torch 2.7.1 对 numel=0 张量 data_ptr() 返回 0，使 v2 meta 指针算术等式在空载荷必然失败）在树外脚本上按 numel 分支修正（numel>0 保留原全部检查含 data_ptr 偏移等式；numel==0 不套该等式但核对 dtype/元素宽度/shape/stride/storage_offset/底层存储身份/存储内容与哨兵，不整体设 True、不跳过 w0、不把 w0 改为通过），先以 CPU 自检验证空与非空形状并确认比较器故障注入可检出，然后以一个 GPU Python 进程补跑 round 26 未执行清单（会话控制 + 8 组：w0 实查、specials 调优入口、PACK_RANK 六项、empty 两项、strided v2 两项、512×4×1025、f16/bf16/f32 委托、benchmark 真实路径五项），则补跑全部通过、round 26 首错对象 w0 真正执行到 kernel，C3 的诊断覆盖补齐（round 26 75/75 + 本轮 22/22 两轮合并口径），且 C3 源码（sha256 197da11f…）与公共文件零改动。",
+  "changes": [
+    "新建树外补跑脚本 <RUN_DIR_R27>/regress_c3_resume.py（sha256 a99c1d25…，本地/远端逐字节一致）：以 round 26 regress_c3.py（sha 12809151… 保留未动）为基线复制后 6 处手术编辑（docstring、R26_A_ONLY→R27_A_ONLY、meta numel 分支、新增 A8 CPU 自检、run_all→run_resume、main 三小改），最小 diff = 247 行（+133/−31，resume_vs_r26.diff sha 36c4af9c…）。",
+    "核心修正：make_f64_payload_v2 的 meta 检查按 numel 分支——numel>0 保留原有 5 项检查（stride/storage_offset/element_size/data_ptr 偏移等式/untyped_storage 身份）；numel==0 检查 dtype/元素宽度/shape/stride/storage_offset/untyped_storage 身份/storage_equal（int64 整块回读含 17 尾部哨兵）/gather_equal（独立整数地址 gather）。run_case 自证门不变，空载荷用例由此真正走到 kernel。新增 A8 CPU 自检：三种空形状（(6,0) dense、(6,0) strided roww=3 off=3、(0,0)）meta 自证 + 两类故障注入（篡改 dev[7] 后整块回读必须不等；(6,4)/(5,1)/off=2 错位视图必须可检出）+ 非空对照（numel>0 data_ptr 等式仍成立）。(0,0) as_strided stride 保留性为待验证假设，A8 实测成立（stride=(0,1)）。",
+    "run_resume 补跑顺序：control（r19 原始失败值 0xBFE5DCF6E0000000 单例会话控制）→ specials/src_short(c8,w0)（round 26 首错对象，实查非空输出 padding=-Inf/ids 除 rank 列全 0/rank 列/输入不变性）→ specials 调优入口 [tuner] → PACK_RANK 六项（c6 true/c6 ragged br2/c8 false/c21 true/c64 false br4/c1）→ empty 两项（n0 counts=[]/total0 counts=[0,0,0,0]）→ strided v2 两项（f64 v2 off=3/ragged br2，输入自证与候选结果分别核对）→ ext 512×4×1025 → f16/bf16/f32 委托逐位三项 → benchmark 真实 make_case/run_candidate/check_case 五项（f64/min、f64/strided、f64/pad、f64/truncate、f32/min）。ref 位型标注改 ref(cpu)= 明确为 CPU 参考非设备读数；覆盖打印改信息性声明（不冒充一次全量运行）。",
+    "容器 r27_c3 重建（同 round 26 形态：--network host 宿主 docker0 损坏规避、--device /dev/iluvatar6 + /dev/itrctl、CUDA_VISIBLE_DEVICES=0/ILUVATAR_VISIBLE_DEVICES=0、-v <DATA>:/work；容器 id f1d8f87c67c0…，容器内 GPU 0 = 物理卡 6）；容器内恢复 pytest 9.2.0；run_r27 由 run_r26 复制 cpu_ref_f64_to_f32.py（sha 902e9d37… 双向一致）；脚本与 run.sh 经 base64 通道上传（scp 不接受用户名含 #），双向哈希核对一致。C3 不提交、不推送、不开 PR；公共文件零改动；round 26 原件与失败记录按哈希原样保留。"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "docker exec r27_c3 bash <RUN_DIR_R27>/run.sh（内部：timeout --kill-after=5s 600s env PYTHONPATH=\"/opt/flagtree:<REPOS_ROOT>/FG-vllm-cand-r6/src:<REPOS_ROOT>/FG-vllm-cand-r6\" /flagos/bin/python3 -u <RUN_DIR_R27>/regress_c3_resume.py 2>&1 | tee <RUN_DIR_R27>/regress_c3_resume.log；外层 SSH 经 bastion 跳转，完整 stdout 本地落盘无截断）",
+      "exit_code": 0,
+      "note": "本轮唯一一次设备执行（A 段 CPU 自检 + B 段补跑同一进程，单 GPU Python 进程、脚本自报 pid=136、耗时 11.7 s、外层 wall 13 s）。记录总数 39（OK=39 FAIL=0 SKIP=0）：CPU 检查 15（A1 哈希 197da11f…/A2 双参考 59 样本/A3 strided 语义/A0 绑定/A4a-A4g 适配器定位/A5 60 位型/A6 期望重建/A7 v2 干跑/A8 空载荷修正+故障注入）、输入/环境自证 2（B0 torch2.7.1/triton3.6.0/BI-V150/pytest9.2.0/调优表 9 条；B1 链 A/链 B True）、设备结果检查 22 = 补跑清单全部通过——control（ref(cpu)=0xBF2EE7B7）、specials/src_short(c8,w0)（round 26 首错对象真正执行到 kernel：ids=OK probs=OK 输入不变=True）、specials 调优入口 [tuner]（best=BLOCK_ROWS:32 WARPS:4）、PACK_RANK 六项、empty/n0+total0、strided/f64(v2) off=3 + ragged br2、ext/512x4x1025（block=2048）、dtype f16/bf16/f32 委托逐位一致、benchmark 真实路径五项（f64/min、f64/strided、f64/pad、f64/truncate、f32/min）。首错停止机制未触发；无重跑。脚本尾行自报：补跑清单执行完毕（round26 已过 75 项保留原归属；本轮结果不冒充一次全量运行）；本轮位型触碰 60 个。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec -e R27_A_ONLY=1 r27_c3 bash -c \"cd <REPOS_ROOT>/FG-vllm-cand-r6 && env PYTHONPATH=/opt/flagtree:<REPOS_ROOT>/FG-vllm-cand-r6/src:<REPOS_ROOT>/FG-vllm-cand-r6 /flagos/bin/python3 -u <RUN_DIR_R27>/regress_c3_resume.py 2>&1 | tee <RUN_DIR_R27>/a_only_output.txt\"（设备运行前 CPU 自检轮）",
+      "exit_code": 0,
+      "note": "A 段 CPU 自检 8/8 全过（A_ONLY_RC=0，不触碰设备）：A1-A7 复验 + 新增 A8 空载荷修正自证——dense(6,0)=True、strided(6,0)=True、(0,0)=True（as_strided 空形状保留给定 stride 的假设实测成立）、哨兵破坏可检出=True、布局错可检出=True、非空 data_ptr 等式=True。任务书「修正通过后直接上卡」据此执行，未等中间确认。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r27_c3 bash -c \"grep -rl pack_logprobs <TRITON_CACHE> | xargs -n1 dirname | sort -u > /tmp/pack_dirs.txt && cd <TRITON_CACHE> && tar czf /tmp/r27_pack_triton.tar.gz -T /tmp/pack_dirs.txt\"；随后经 bastion 以 base64 通道取回 tar 与两份日志并双向核对 sha256",
+      "exit_code": 0,
+      "note": "编译产物取证（设备运行后、删容器前；不为产物额外重编或重跑）：<TRITON_CACHE> 中 22 个含 _pack_logprobs_kernel 的编译目录（.cubin/.asm/.llir/.ttir/.ttgir/.source/.json/__grp__.json，tar 198 条目/176 文件/456,823 B），sha256=80633a7a… 与远端一致，本地解包归档 triton_cache/。同通道取回 regress_c3_resume.log（120847fa…，17,776 B tee 正本）与 a_only_output.txt（db3dc284…）。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / 驱动 4.4.0；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（Image=sha256:eef087a8beae5154096175eaf65c8fc8fee33b8d30ace659af6e0f5831538e55，预检 --no-trunc 完整 ID 精确匹配）；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree）；pytest 9.2.0（容器内恢复，B0 自报真实模块路径）",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "宿主 biv150-host-a（宿主时钟 UTC；SSH 经 <BASTION_HOST>:<BASTION_PORT> 跳转，round 24/26 实际成功参数逐字复用）。预检全绿后建容器 r27_c3（f1d8f87c67c0…）：--network host、--device /dev/iluvatar6 与 /dev/itrctl、CUDA_VISIBLE_DEVICES=0/ILUVATAR_VISIBLE_DEVICES=0、-v <DATA>:/work；物理卡 7 备用未使用；fuser -v /dev/iluvatar6 执行前后均无占用。run.sh 的 /etc/flagos-release 在该镜像不存在（容错输出空行），镜像身份以预检完整 Image ID 为准。收尾：容器已删除（docker ps -a 无 r27 容器）、物理卡 6/7 无占用、宿主无残留进程；r6 结束复核 HEAD 12e1599 + 恰 1 行 M + C3 sha 197da11f… 与预检/脚本 A1 三处一致（设备回归零改动仓库）；round 26 原件远端 sha 复核 12809151… 未动。"
+  },
+  "implementation_paths": [
+    "src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py"
+  ],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行 pytest 测试套件，故计数全为 null（不用 0 冒充）。容器内 pytest 9.2.0 已恢复（B0 真实模块自检）。本轮判据是自写树外补跑脚本的 39 条记录：OK=39（CPU 检查 15 + 输入/环境自证 2 + 设备结果检查 22）、FAIL=0、SKIP=0——补跑清单（round 26 首错对象 w0 + 20 项未执行清单）全部执行且通过；60 临界位型位型触碰全数复核。覆盖口径：round 26 已执行 75/75 保留原归属，两轮合并 97 项设备结果检查全过，不冒充一次全量运行。官方 flagos-optest 两阶段未运行：公共接入未获授权。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮为正确性补跑轮，无任何计时，speedup 为 null：无同卡 vLLM 参考实现可作 baseline。候选延迟不作性能验收。字段仅满足 schema 必填。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r27-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r27-fp64-c3-resume.md",
+      "sha256": "061eaf54b712804a9036e95b9fb6b73aa52048e1bf3bd1c43d38be4223efd20a",
+      "read": true,
+      "available": true,
+      "note": "本轮主报告：目标与范围、现场预检表、numel 分支修正代码与 A8 自证设计、容器与执行通道（含传输事故据实记录）、A 段 8/8、设备补跑 22 项逐项表、覆盖口径（不冒充全量）、编译产物取证、清理与最终状态、定性（keep + 诊断覆盖补齐 + 公共接入最终补丁供审阅）、产物哈希表"
+    },
+    {
+      "evidence_id": "ev-r27-regress-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/regress_c3_resume.py（本地证据档案，未入库）",
+      "sha256": "a99c1d252f46e9d40751e08a91c1dbe10b29a0f276deee0635168d9ee1f764c6",
+      "read": true,
+      "available": true,
+      "note": "57,541 B 补跑脚本（6 处手术编辑：docstring/R27_A_ONLY/meta numel 分支/A8/run_resume/main 三小改）；本地与远端逐字节一致；py_compile 通过；无 R26/run_all 残留引用"
+    },
+    {
+      "evidence_id": "ev-r27-minimal-diff",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/resume_vs_r26.diff（本地证据档案，未入库）",
+      "sha256": "36c4af9cf58964c435b52403347ea04174cdd11b9c82a4a37ffa43c264c77e8c",
+      "read": true,
+      "available": true,
+      "note": "247 行（+133/−31）vs round 26 原件的最小 diff，脚本最小改动的直接证据"
+    },
+    {
+      "evidence_id": "ev-r27-run-sh",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/run.sh（本地证据档案，未入库）",
+      "sha256": "dfcacae479a711d425dce94bfd21c0456e313a3fe6b731178a3b6f7906e72a66",
+      "read": true,
+      "available": true,
+      "note": "484 B，round 26 同构：FG_REPO=<REPOS_ROOT>/FG-vllm-cand-r6、RUN_DIR=<RUN_DIR_R27>、timeout --kill-after=5s 600s、PIPESTATUS 记 rc、tee 落日志；本地与远端一致"
+    },
+    {
+      "evidence_id": "ev-r27-premainfo",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/premainfo.txt（本地证据档案，未入库）",
+      "sha256": "d963d936cf5a232dc13fedb94690b574fe5725a122c2ea219156aa403fb2366a",
+      "read": true,
+      "available": true,
+      "note": "预检原始输出：宿主名、镜像完整 ID（--no-trunc 精确匹配）、r6 HEAD/porcelain/C3 sha、worktrees、设备节点、fuser 卡 6/7 均空、docker ps 无 r2x_c3 残留"
+    },
+    {
+      "evidence_id": "ev-r27-aonly-out",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/a_only_output.txt（本地证据档案，未入库）",
+      "sha256": "db3dc284b30be4bf3a3226debcbaf7814e013b5bb247c1f25189b22b072add92",
+      "read": true,
+      "available": true,
+      "note": "11,964 B A 段 CPU 自检正本（设备运行前，tee 落盘经 base64 通道取回，哈希与远端一致）：A1-A8 全 OK 含 A8 三种空形状 meta 自证 + 两类故障注入可检出 + 非空 data_ptr 等式 + A_ONLY_RC=0"
+    },
+    {
+      "evidence_id": "ev-r27-regress-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/regress_c3_resume.log（本地证据档案，未入库）",
+      "sha256": "120847fa7b3d2013b61caa0ccc4d9264b6e2bc2ee4e23328425de495936f981e",
+      "read": true,
+      "available": true,
+      "note": "17,776 B 设备补跑 tee 正本（哈希与远端一致）：进程号自报 pid=136、A 段全量输出、B0 环境快照（torch/triton/device/acc/pytest/调优表 9 条）、B1 绑定级命中、B2 补跑清单 22 项逐项结果、分类汇总 39 条、脚本尾行覆盖口径声明"
+    },
+    {
+      "evidence_id": "ev-r27-devstdout",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/device_run_stdout.txt（本地证据档案，未入库）",
+      "sha256": "f3127e43a21b1d303c77a283dbb248afc521402fe308a3d0ea17e5f21754c93e",
+      "read": true,
+      "available": true,
+      "note": "17,863 B 设备补跑完整 stdout（本地直接落盘无截断，修正 round 26 tail -120 截头教训）：含 [HOST] 行、[EXIT] rc=0 wall=13s、RUN_SH_RC=0——tee 正本之外的 run.sh 头尾行"
+    },
+    {
+      "evidence_id": "ev-r27-triton-tar",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/pack_triton_cache.tar.gz（本地证据档案，未入库；解包于 round27/triton_cache/）",
+      "sha256": "80633a7a8308a7d61feb6156ca2cae69bc8de937606541cd63fabecfe1ef67a8",
+      "read": true,
+      "available": true,
+      "note": "456,823 B，22 个 _pack_logprobs_kernel 编译目录 / tar 198 条目 / 176 文件（.cubin/.asm/.llir/.ttir/.ttgir/.source/.json/__grp__.json），设备运行后删容器前从容器 <TRITON_CACHE> 打包、base64 通道取回、双向哈希一致；不为产物额外重编或重跑"
+    },
+    {
+      "evidence_id": "ev-r27-cleanup",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round27/cleanup_evidence.txt（本地证据档案，未入库）",
+      "sha256": "a5fe831af28f38b08c0a71a241dafc360b39e0fc82e49d025e3d4bb47eabb2c4",
+      "read": true,
+      "available": true,
+      "note": "清理证据：docker rm -f r27_c3、docker ps -a 无 r27 容器、fuser 卡 6/7 清理后均 rc=1、宿主无 regress_c3_resume|run_r27 进程、r6 结束复核（HEAD 12e1599 + 恰 1 行 M + C3 sha 197da11f…）"
+    },
+    {
+      "evidence_id": "ev-r27-public-hook-final",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r27-public-hook-final.md",
+      "sha256": "2ac03cc147ccc60685c8bf31f94583b343d8121b7d6eea7b2508e134e0887964",
+      "read": true,
+      "available": true,
+      "note": "公共接入最终补丁（供审阅，未应用）：round 24 单点绑定草案升级——前置条件第 1 条（树外回归全绿）现满足（合并 97 项），其余条件（官方两阶段 optest、端到端命中、其他后端、性能）未完成故不应用；含 batch_shard.py 末尾工厂绑定 hunk、回退方法、应用前提与后续步骤。配套可 apply 补丁文件 evidence/iluvatar-gso-corex440-r27-public-hook.patch（sha256 aa987da6afae02522cd456b19a62a34f3638ddbdae30d9cd6473bf1bff674852，基于基线 117c053 的 batch_shard.py 613 行、sha256 7b809c7def2d9cd271ddde049db3aebf7104bebe19f805e5957785709e6da06f 构造，unified diff 追加 hunk）"
+    },
+    {
+      "evidence_id": "ev-r27-cpu-ref",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/cpu_ref_f64_to_f32.py（本地证据档案，未入库；容器内 <RUN_DIR_R27>/ 副本由 run_r26 复制，sha 双向核对一致）",
+      "sha256": "902e9d371524e2f3c7e93daac09ceb9c2491f063a7d14dd04746dd967f5e4679",
+      "read": true,
+      "available": true,
+      "note": "14,481 B：struct/Fraction 双参考，round 24/25/26/27 四轮逐字节一致；本轮由 regress_c3_resume.py 的 A2/A5 阶段在同一进程内执行"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "keep",
+    "reason": "补跑全部通过，C3 的诊断覆盖补齐，候选保留并推进公共接入审阅。证据链：A 段 CPU 自检 8/8（含新增 A8——三种空形状 numel==0 分支自证成立、两类故障注入可检出、numel>0 分支 data_ptr 偏移等式原样保留）后，唯一一次设备补跑 rc=0、记录总数 39（OK=39 FAIL=0 SKIP=0）：round 26 首错对象 specials/src_short(c8,w0) 真正执行到 kernel 且通过（ids=OK probs=OK 输入不变=True，padding=-Inf/ids 除 rank 列全 0/rank 列/输入 int64 整块不变），20 项未执行清单全部补齐（specials 调优入口 best=BLOCK_ROWS:32 WARPS:4、PACK_RANK 六项、empty/n0+total0、strided v2 两项 off=3、ext/512×4×1025 block=2048、f16/bf16/f32 委托逐位一致、benchmark 真实 make_case/run_candidate/check_case 五项含 f64/min 历史失败区）。合并口径：round 26 已执行 75/75（保留原归属）+ 本轮 22/22 = 97 项设备结果检查全过、60 临界位型全覆盖；两轮各一次执行、不冒充一次全量运行。C3 源码 sha256 197da11f… 三处复核一致（预检/A1/结束复核），公共文件零改动，未提交、未推送、无 PR。本轮确认范围按用户口径仅为「C3 的诊断覆盖补齐」：不构成官方验收——正式验收仍由公共接入获准后的 /flagos/bin/flagos-optest 两阶段完成，公共 hook（batch_shard.py 单点绑定）已备妥为最终补丁供审阅（r27-public-hook-final.md + .patch，未应用）；baseline/speedup 继续为 null。C3 以未提交改动原样保留在 r6 工作树，round 26 原件与失败记录按哈希保留。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=not_run 沿用 round 26 口径：「本轮未形成 schema 可声明的正确性验收」，不是「什么都没跑」——本轮唯一一次设备补跑命令 role=correctness 且 exit_code=0、39/39 记录全过（含 w0 与 20 项补齐），但判据是自写树外回归脚本而非 pytest 套件（tests.collected=null，不用 0 或回归记录数冒充 pytest 计数），更不是官方 flagos-optest；用户口径本轮只能确认「C3 的诊断覆盖补齐」。正式正确性验收（optest 两阶段）待公共接入获准后执行。performance=not_evaluated：正确性补跑轮、无计时、speedup null。scope=within：改动只有树外脚本（regress_c3_resume.py 等，全部在 <RUN_DIR_R27> 源码树外）；C3 候选文件本轮零改动（sha 197da11f… 三处一致）；公共 hook/tests/benchmark/reference/分派/CI/依赖/底层运行栈零改动；未推送、未开 PR；round 24/25/26 旧证据未覆盖（round 26 原件 12809151… 复核未动）。"
+  },
+  "provenance": {
+    "origin": "本机 2026-12-01 经 bastion SSH 在 BI-V150 / COREX 4.4.0 上完成：现场预检（round 26 实际成功 SSH 参数逐字复用，全绿）→ 容器 r27_c3 重建 + pytest 恢复 + cpu_ref 复制（哈希双向核对）→ 本地构建的补跑脚本经 base64 上传（哈希双向核对）→ R27_A_ONLY=1 A 段 CPU 自检 8/8 → 唯一一次设备补跑（单 GPU Python 进程 pid=136、11.7 s、rc=0）→ 编译产物取证（22 目录 tar+base64 取回）→ 清理（容器删除、卡 6/7 无占用、宿主无残留、r6/C3 复核原样）。候选在独立 worktree /…/repos/FG-vllm-cand-r6，HEAD 停在 C1 提交 12e1599…，C3 为未提交改动（sha256 197da11f…），未提交、未推送、无 PR。",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 取本轮现场预检开始时刻（2026-12-01T01:44:37Z = 北京时间 09:44:37，宿主时钟 UTC）。本轮不产生公共 commit：r6 工作树 1 行未提交改动即 C3 本身（round 26 装入，本轮零改动）。scp 因用户名含 # 被远端拒绝（round 26 已记录），本轮全部文件经 base64 通道取回/上传并双向核对哈希。传输事故 1 起据实记录：首轮上传本地命令构造丢引号致 bastion 以错误用户拒绝（exit 255、Connection closed by remote host、未触达宿主），曾留 48,513/57,541 B 截断副本被完整上传覆盖（最终哈希双向一致）；设备运行 SSH stdout 本地直接落盘无截断（修正 round 26 tail -120 教训）。run.sh [IMAGE] 行为空（/etc/flagos-release 该镜像不存在），镜像身份以预检 --no-trunc 完整 Image ID 为准。A 段 8/8 通过后按任务书「修正通过后直接上卡，不等中间确认」直接执行设备补跑。"
+  }
+}
