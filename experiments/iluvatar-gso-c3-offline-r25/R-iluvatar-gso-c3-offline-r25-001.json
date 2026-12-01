@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-c3-offline-r25-001",
+  "task_id": "iluvatar-gso-c3-offline-r25",
+  "record_class": "historical_report",
+  "round": 1,
+  "started_at": "2026-12-01T00:17:00+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": "bfbe4e4202b862d0b9b0a53851064aa00303666f39d81c88f03eb5470daed25a",
+    "branch": null
+  },
+  "hypothesis": "原件所检验的假设：若把 FP64→FP32 的收窄整体搬到整数域（自己实现 RNE、次正规、上溢到 Inf、下溢到 0/最小次正规，完全不经 .to(tl.float32)），则 C3 的定宽整数模型会与独立双参考在全部位型样本上逐位一致，且 round 24 的失败值 2^-149 → 0x00000001 能被正确给出。原件给出的答案是「成立」，但那只在 CPU 模型上成立。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "python3 c3_model.py; python3 expected_block_r25.py; python3 strided_plan_r25.py（原件只记脚本名与日志，未记录完整命令行）",
+      "exit_code": null,
+      "note": "三个脚本按原件记载为纯 CPU、无 torch、无设备、无网络。**原件没有记录退出码，本记录不补 0**；本轮转录也没有执行它们。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex 4.4.0 镜像族（与 iluvatar-gso-corex440 一致）；**设备进程数 0**，本轮未连接设备",
+    "os": null,
+    "notes": "原件写明：全部验证为本机 CPU Python（无 torch、无网络、无 SSH），设备侧代码只写不跑。核查方式为只读：读 RESULT_c3_offline.md 与三份脚本日志，并复核 ARCHIVE_MANIFEST.md 的 sha256/字节数。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行 pytest 套件，故计数全为 null。原件里的 78/78（样本）、5/5（用例）、10/10（扰动检出）是三个 CPU 脚本内部的检查条数，与 pytest 的 collected/passed 不是同一统计单位，不写进这五个字段。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": null,
+    "notes": "原件没有任何计时（离线轮、设备进程 0）。字段仅为满足 schema 必填，不代表性能结论；baseline 不存在，speedup 保持 null。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r25-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-c3-offline-r25-model-check.md",
+      "sha256": "3a61ada7d8af4ef3f3b304e93f590d14b01464ef05bb03e3f221f9746200793e",
+      "read": true,
+      "available": true,
+      "note": "本轮产出的脱敏转录：身份与哈希表、C3 收窄规则、三个脚本的结果、关键样本、原件不证明什么、转录时发现的 −123 位型注释错误、与 C3 适配任务的归属关系"
+    },
+    {
+      "evidence_id": "ev-r25-original",
+      "kind": "summary_report",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/RESULT_c3_offline.md（本地证据档案，未入库）",
+      "sha256": "0336e907f8425e1c0e6c434e5a1de3bc9aa234e3a722de4530c406a8dc696352",
+      "read": true,
+      "available": true,
+      "note": "15,103 B。原件结构：起点与归档、读文件后的三项核实、C3 规则、CPU 验证结果与失败清单、strided v2 方案、验证脚本五项修正、下一轮设备回归计划、产物哈希"
+    },
+    {
+      "evidence_id": "ev-r25-model-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/c3_model.log（本地证据档案，未入库）",
+      "sha256": "363b0a4d1ce3d2ec9fae5c477a6d0fecc406c36b8c808598bc07d90bfafc0b9c",
+      "read": true,
+      "available": true,
+      "note": "7,717 B / 78 个样本逐行 + 掩码列抽查 + 双参考互查；末行自报「判定 78、通过 78、失败 0」"
+    },
+    {
+      "evidence_id": "ev-r25-model-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/c3_model.py（本地证据档案，未入库）",
+      "sha256": "8f6d40719d04d2f53811da0c00362202fe69e09aafd634f5a4dc9db604ba4dc2",
+      "read": false,
+      "available": true,
+      "note": "10,806 B。本轮只核对了哈希，未逐行读源码；read=false 如实标注"
+    },
+    {
+      "evidence_id": "ev-r25-expected-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/expected_block_r25.log（本地证据档案，未入库）",
+      "sha256": "b9bfe323d5c35a281fd3755ab89129255c60beeda8e86e04fdd8aa0072a2e8bc",
+      "read": true,
+      "available": true,
+      "note": "1,186 B：5 个用例的整块元素数/stride/offset + 每个用例两次扰动检出"
+    },
+    {
+      "evidence_id": "ev-r25-expected-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/expected_block_r25.py（本地证据档案，未入库）",
+      "sha256": "9e7c81559c074208be47acc1d105dd15ab0e216c59c6b3cf65e77d0a72c67267",
+      "read": true,
+      "available": true,
+      "note": "8,104 B。为核对哨兵位型读了第 26/61/103 行：第 61、103 行把 0xBF600000 注成 −123.0（错，实为 −0.875；−123.0 是 0xC2F60000）"
+    },
+    {
+      "evidence_id": "ev-r25-strided-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/strided_plan_r25.log（本地证据档案，未入库）",
+      "sha256": "8d347b10c5624079ea2443c01e41c7edbd2ccfc04fc3f7d3729549b438c15bc0",
+      "read": true,
+      "available": true,
+      "note": "675 B：rows/cols/roww/off/size、24 元素 gather 相等、29 个视图外哨兵未动、元数据公式 True"
+    },
+    {
+      "evidence_id": "ev-r25-cpu-ref",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/cpu_ref_f64_to_f32.py（本地证据档案，未入库；与 round24 逐字节一致）",
+      "sha256": "902e9d371524e2f3c7e93daac09ceb9c2491f063a7d14dd04746dd967f5e4679",
+      "read": false,
+      "available": true,
+      "note": "14,481 B。独立参考实现，本轮只核对哈希未读源码；read=false 如实标注"
+    },
+    {
+      "evidence_id": "ev-r25-c3-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round25/candidate/src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py（本地证据档案，未入库）",
+      "sha256": "197da11f07c1904f6bb88c9490609069dd02aaf73747fa8347ed9e9a1205b048",
+      "read": false,
+      "available": true,
+      "note": "20,223 B。与 iluvatar-gso-corex440 的 R26/R27/R28 记录里引用的 C3 源码哈希一致；本轮未读源码内容，仅核对哈希与字节数"
+    }
+  ],
+  "decision": {
+    "outcome": "keep",
+    "reason": "本条 decision 转述原件的判读，不是本轮执行结论。原件判读：① C3 的定宽整数模型与独立双参考在 78 个样本上逐位一致（含 round 24 的失败值 2^-149 → 0x00000001、2^-150 tie → 0x00000000、最小正规进位、上溢到 Inf、f64 次正规 → 0），掩码列抽查 12 个全对；② pad/truncate 的整块期望（含 17 个尾部哨兵）5 个用例重建一致、10 次扰动全部被比较器检出；③ strided v2 的 CPU 自检成立（地址算术、哨兵、元数据公式），设备侧函数当轮不执行；④ 失败清单为空。据此原件保留 C3 进入下一轮有一次界设备回归。原件同时写明「C3 是否真的在设备上正确，要看下一轮」「样本被放进输入不等于设备通过」，所以这条 keep 是「保留候选待回归」，不是正确性通过、更不是验收。"
+  },
+  "verification": {
+    "correctness": "not_run",
+    "performance": "not_evaluated",
+    "scope": "not_checked",
+    "notes": "correctness=not_run：没有任何设备读数，也没有官方 optest 子进程；CPU 模型一致只说明「按规则实现的模型自洽」，不说明算子在该卡上正确。performance=not_evaluated：离线轮无计时、无 baseline。scope=not_checked：本记录不独立核对原件当时的工作树改动范围，只转录原件「远程工作树一个字节都没碰」的说法，故不写 within。"
+  },
+  "provenance": {
+    "origin": "2026-12-01 00:17–00:27（本地时钟，取自受控归档 round25/ 的文件时间与原件叙述）在纯 CPU 环境完成的 C3 离线验证；本轮（2026-12-01 R29）只做转录，未执行、未连设备",
+    "original_evidence_reviewed": true,
+    "notes": "转述边界：读到的是原件 RESULT_c3_offline.md 全文 + 三份日志 + 两处源码片段（为核对哨兵位型），因此 reviewed=true；但 c3_model.py、cpu_ref_f64_to_f32.py、C3 源码本体只核了哈希（见各自 evidence 的 read=false）。原件缺失项照实留空：三个脚本的命令行与退出码原件未记录 ⇒ exit_code=null。转录时新发现一处原件未提的错误：expected_block_r25.py 第 61/103 行把 0xBF600000 注成「−123.0 的 f32 位型」，实际 0xBF600000 是 −0.875，−123.0 是 0xC2F60000；该错误不影响原件 5/5 的结论（期望与重建都用同一常量），但复用为设备期望前必须改。台账号 r25 → 本任务 round 1 的映射见 tasks/iluvatar-gso-corex440/errata.md 的 E6。"
+  }
+}

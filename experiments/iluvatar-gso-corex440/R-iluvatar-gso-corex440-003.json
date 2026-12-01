@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-003",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 3,
+  "started_at": "2026-11-30T20:08:23+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": null,
+    "branch": null
+  },
+  "hypothesis": "若 C（f32 掩码存储常量 -0.5）正确、A 的原始 64 位整数搬运也正确，则地址计算、掩码、8 字节搬运与输出回读均无害；此时 typed FP64 读取与 f64→f32 转换二者必有一处返回 0，可用同一输入的三条极小 kernel 路径把范围收到其中一处。",
+  "changes": [],
+  "commands": [
+    {
+      "role": "other",
+      "argv_text": "timeout --kill-after=5s 180s env PYTHONPATH=\"/opt/flagtree:<FG_REPO>/src:<FG_REPO>\" /flagos/bin/python3 -u <PROBE_DIR>/probe_r21.py",
+      "exit_code": 0,
+      "note": "PROBE_RC=0，外层 EXEC_RC=0，wall 8 s（12:08:23Z→12:08:31Z）。一个设备进程、三次极小 kernel 调用（A/B/C 各一次）、profile 0。脚本写在源码树外 <PROBE_DIR>，FlagGems-vllm checkout 保持 117c053…、未改任何文件。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / driver 4.4.0 / 内核模块 4.4.0（/usr/local/corex → corex-4.4.0）；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（Id sha256:eef087a8…，digest sha256:cbb57608…）；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree）/ flag_gems 5.3.5",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "单卡、非特权容器，只映射 /dev/iluvatar6 与 /dev/itrctl，--network host，shm 8g，<DATA>:/work；容器内该卡重编号为逻辑 0，回读 uuid 与物理卡 6 一致，物理卡 7 未使用。收尾：容器内无残留 python/triton 进程，容器已删除，卡 6 回到 68 MiB / 0 %。"
+  },
+  "implementation_paths": [],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行测试套件。本轮是三条极小 kernel 的位型诊断，不产生 pytest 计数，也不用 0 冒充。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮无任何计时（profile 0）：三条 kernel 各执行一次，只为取位型。字段仅满足 schema 必填，不代表任何性能结论。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r21-transcript",
+      "kind": "summary_report",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r21-fp64-typed-read.md",
+      "sha256": "8ea085df62e9edb2856f698404fafa6d5a4f9ee52d92e1382aa5f4954bfb8e18",
+      "read": true,
+      "available": true,
+      "note": "本轮命令、位重解释预检、实际 launch 配置、完整位型对照、IR 关键行、判读与残余不确定、探针缺陷 V2 的脱敏转录；round 4 追加了「补记」节（修正解释强度，原始数值与判读原文均保留）"
+    },
+    {
+      "evidence_id": "ev-r21-probe-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round21/probe.log（本地证据档案，未入库）",
+      "sha256": "d67a1fd658137f728310975d3fecbbae329efacdfbe3159a306953abfed277ff",
+      "read": true,
+      "available": true,
+      "note": "94 行完整 stdout/stderr：env、位重解释预检、三缓冲 dump、五条 cmp、判定位、编译产物清单、PROBE_RC"
+    },
+    {
+      "evidence_id": "ev-r21-probe-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round21/probe_r21.py（本地证据档案，未入库）",
+      "sha256": "aa047aa8b8b76a31bdee8b5d72446294fcf3c3eb35e1805924609267a32f8ea8",
+      "read": true,
+      "available": true,
+      "note": "实际执行的探针源码（11,089 B）：struct 位重解释、device view 校验、三条 kernel、掩码与哨兵、决策树打印"
+    },
+    {
+      "evidence_id": "ev-r21-run-sh",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round21/run.sh（本地证据档案，未入库）",
+      "sha256": "00cbea873fc17dc32f5dda82365a46b4ec17091638ca74af7c9ce69ad6b4541d",
+      "read": true,
+      "available": true,
+      "note": "固定命令形式 + PIPESTATUS 记录 PROBE_RC 的包装脚本"
+    },
+    {
+      "evidence_id": "ev-r21-ir",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round21/triton_cache/（本地证据档案，未入库）",
+      "sha256": null,
+      "read": true,
+      "available": true,
+      "note": "三个 kernel 的 ttir/ttgir/llir/source/cubin/json 共 128,984 B；目录内多文件，不折算成单一哈希（未知就不写假值）。关键行已抄入转录：v1i64 与 v1f64 的 bi.load.kop、fptrunc、stp.vs.pred.i32 及其 -1090519040(=0xBF000000) 常量"
+    }
+  ],
+  "decision": {
+    "outcome": "blocked",
+    "reason": "收敛到一个点：typed FP64 读取。C（f32 掩码存储常量 -0.5）位型正确、尾部哨兵完好 ⇒ 存储/掩码/回读无害；A 的原始 i64 搬运位型逐位正确 ⇒ 地址与 8 字节搬运算无害；B 走的是与 C 同一条 stp.vs.pred.i32 掩码存储，结果仍是 0x00000000 ⇒ 零来自 fptrunc 的输入，即 llvm.bi.load.kop.v1f64 读同一地址返回 0。IR 侧补充：-0.68322… 非次正规数且不受 FTZ 影响，fptrunc 不可能把非零 double 产出 +0.0。本轮出现两个新异常（A 的 f64 输出 4 个 lane 全变 0；探针未在 launch 前 dump 该缓冲），按预算与新异常规则停止，不追加第 4 次 kernel，也不在诊断轮改代码。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=fail：FP64 用例仍错误，且本轮已把零值锁定到 typed FP64 读取。performance=not_evaluated：无计时。scope=within：implementation_paths 为空，未改 tests/、benchmark/、reference、conftest、CI、依赖或驱动；脚本只在源码树外。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 在 BI-V150 / COREX 4.4.0 上的单进程三条极小 kernel 诊断（probe_r21.py + probe.log + triton_cache 编译产物），本地副本在受控证据档案 round21/",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 由 probe.log 的 START=2026-11-30T12:08:23Z 换算为 +08:00。本轮不产生新 commit：checkout 保持 117c0534320c8501e9b099447453d8e059204320。编译产物首次在本任务中实际获取（此前两轮只有运行时输出）。补记（round 4 静态核对后追加，原始 results 与 decision.reason 保持原文不改）：decision.reason 里「零来自 fptrunc 的输入，即 llvm.bi.load.kop.v1f64 读同一地址返回 0」是二选一推断被写成了单一归因——B 路径只能证明零值出现在 fptrunc 的输出，无法在 f64 读取与 fptrunc 之间单独定罪；且该句所依据的 A 的 f64 输出缓冲按 V2 未在 launch 前 dump，缺 launch 前基线。故本轮结论应读作「typed FP64 读取是首要嫌疑，尚待 round 4 用 i64 位型回读确认」。round 4 的两条 kernel 即为此设计。"
+  }
+}

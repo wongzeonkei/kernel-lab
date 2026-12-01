@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "run_id": "R-iluvatar-gso-corex440-006",
+  "task_id": "iluvatar-gso-corex440",
+  "record_class": "actual",
+  "round": 24,
+  "started_at": "2026-11-30T23:27:00+08:00",
+  "source": {
+    "base_commit": "117c0534320c8501e9b099447453d8e059204320",
+    "candidate_commit": null,
+    "patch_sha256": "5b7f67d34e609784e11582c440109c5b7d544714758efd1e5f9764d154d6a78a",
+    "branch": "cand/iluvatar-fp64-pack-logprobs"
+  },
+  "hypothesis": "若把 round 23 的候选 C1 改成「先按原始 int64 位型分类特殊值（±0 / ±Inf / NaN 直接在整数域拼 f32 位型，不经出错的 fptrunc），有限值仍沿用现有转换」，并按真实参数名 src_logprobs_ptr 定位 FP64 载荷、删掉固定 FP64_CONFIG 与绕过 tuner 的做法，则 C2 能让 FP64 特殊值与有限值边界都逐位正确，同时保留调优候选、调用方显式配置与非 FP64 委托行为。",
+  "changes": [
+    "工作树内修改 src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py（C1 的 297 行重写为 406 行，sha256 561f89f3…）。语义三处：① 适配器从 arg_names 里按名取 src_logprobs_ptr 的真实下标，位置参数与关键字参数两种形态都支持，冲突 → TypeError、别处有 f64 → ValueError、找不到或非 f64 → 委托；② 删除 FP64_CONFIG 硬覆盖与绕过 tuner 的路径，FP64 分支原样转发 self.fp64[grid](*args, **kwargs)；③ 载荷先按 i64 位型分类特殊值（±0 / ±Inf / NaN），有限值仍走 .to(tl.float32)。",
+    "实现层面三处修正：_HAS_LAYOUT / _request_tile / _prune_request_tiles 按基线逐字复制（USE_LAYOUT 分支是公共契约，不能内联 tl.arange）；位型常量不做成 tl.constexpr（避免分支被推导成 int64 导致 bitcast 编译失败），padding 用 tl.zeros_like(bits32) - 8388608；_narrow_f64_bits 全程钉在 int32。",
+    "C2 不提交：保持 C1 提交 12e1599… 原样在分支上，C2 作为未提交改动（git status 1 行）。两份 diff 分别取 git diff HEAD（相对 C1，d879db0a…）与 git diff 117c053（相对基线，5b7f67d3…）。",
+    "公共接入仍只写成草案（evidence/iluvatar-gso-corex440-r24-public-hook-proposal.md），改为「只在 ops/batch_shard.py 末尾 6 行精确绑定这一个 kernel」的单点方案，替代 round 23 的三处 hunk 注册框架方案；未应用、未推送、未开 PR。"
+  ],
+  "commands": [
+    {
+      "role": "correctness",
+      "argv_text": "docker exec r24_c2 bash <RUN_DIR_R24>/run.sh（内部：timeout --kill-after=5s 600s env PYTHONPATH=\"/opt/flagtree:<CAND>/src:<CAND>\" /flagos/bin/python3 -u <RUN_DIR_R24>/regress_c2.py）",
+      "exit_code": 1,
+      "note": "本轮唯一一次设备执行：设备脚本 15.5 s、外层 wall 18 s、单进程（脚本自报 pid 341）。结果 OK=32 FAIL=19 SKIP=0 WARN=0 总=51。通过项含：A1 语法（sha256=561f89f3…）、A2 双参考 59 样本/12 类 + 10 条 pinned、A4a–A4g 适配器定位 7/7、B1 绑定级命中证据（链 A/链 B 均 True）、调优契约基线 f32 与 C2 委托 f32（best=BLOCK_ROWS:1, WARPS:1）、n1k1c1 的 0xBFE5DCF6E0000000/-0/+Inf/-Inf/NaN 与 n1k1c1 调优入口、src_short(c8,w0)、packrank/c1、empty/n0、empty/total0、dtype/f32|f16|bf16 委托逐位一致、benchmark/f32/min、临界位型覆盖 60/60。失败 19 项的指纹一致：ids=OK / probs=FAIL / 输入不变=True（只错窄化数值），外加 3 项 strided 造数自证（storage=True view=False）与 4 项 benchmark（同源于窄化）。未运行官方 flagos-optest（公共接入未获授权）。未重跑。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r24_c2 sh -c \"cd <RUN_DIR_R24> && CUDA_VISIBLE_DEVICES= /flagos/bin/python3 -u hypo_cpu.py\"",
+      "exit_code": 0,
+      "note": "纯 CPU 归因（不分配设备张量、不跑 kernel）。两件事：① 复现 make_f64_payload 的 strided 分支（rows/cols/roww/off = 4/6/9/3），CPU 上 equal=True、两个反证也成立 ⇒ 造数逻辑无缺陷，设备侧 view=False 属设备 as_strided/contiguous/view(dtype) 行为；② 「f32 次正规区指数按 8 位回绕」模型：benchmark/f64/min 预测 1 处 idx=7 pred=0x75000000 ref=0x00000001，与实测 1/29 @ index (7,)、幅度 2^107 三项全中；specials/n4k3c8/ragged 预测 10 处、首处 idx=7 位型相同，实测 17 处 ⇒ 首错同源但只解释 10/17；pad/truncate 未命中。"
+    },
+    {
+      "role": "other",
+      "argv_text": "docker exec r24_c2 sh -c \"cd <RUN_DIR_R24> && CUDA_VISIBLE_DEVICES= /flagos/bin/python3 -u cpu_ref_f64_to_f32.py\"（由 regress_c2.py 的 A2 阶段在同一进程内执行）",
+      "exit_code": 0,
+      "note": "双参考交叉校验：struct（CPython C 实现 RNE）与 Fraction（精确有理数 + 手写 _round_half_even）在 59 个样本/12 类上完全一致，10 条 pinned 断言（-0→0x80000000、±inf、ovf_thr、2^-150→0、2^-151→0、2^-149→0x00000001、2^-126→0x00800000、f32 max 之上首次溢出）与 padding 0xFF800000 全 OK。NaN 只比「是 NaN + 符号一致」（struct 保留 payload，exact/kernel 统一 0x7FC00000）。"
+    }
+  ],
+  "environment": {
+    "backend": "iluvatar-corex",
+    "device": "BI-V150",
+    "logical_env": "corex runtime 4.4.0 / driver 4.4.0 / 内核模块 4.4.0；镜像 flagos-runtime-iluvatar-corex4.4.0:2.1.2（Image=sha256:eef087a8…）；python 3.12.13 / torch 2.7.1 / triton 3.6.0（/opt/flagtree，FlagTree 0.6.1+iluvatar3.6）/ flag_gems 5.3.5；pytest 9.2.0（本轮在容器内恢复，与 round 18 留存证据一致）",
+    "os": "ubuntu 24.04（x86_64）",
+    "notes": "宿主 biv150-host-a（宿主 shell 无 ixsmi）；容器 r24_c2 按 4.4.0 自建，非特权，只映射 /dev/iluvatar6 与 /dev/itrctl，ILUVATAR_VISIBLE_DEVICES=0 / CUDA_VISIBLE_DEVICES=0，<DATA>:/work；容器内 ixsmi -L 只有 GPU 0: Iluvatar BI-V150 OAM（UUID 按公开材料规则不记录），与物理卡 6 一致，物理卡 7 未使用。现成容器 <DRIFTED_CONTAINER> 已漂移成 corex4.5.0:2.3.0，本轮未使用。收尾：容器已删除，/dev/iluvatar6 无残留进程。"
+  },
+  "implementation_paths": [
+    "src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py"
+  ],
+  "tests": {
+    "collected": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "errors": null,
+    "note": "未运行 pytest 测试套件，故计数全为 null（不用 0 冒充）。容器内已恢复 pytest 9.2.0（非占位模块），benchmark 的 make_case/run_candidate/check_case 真实跑通（benchmark/f64/min 的 AssertionError 出自 benchmark/test_batch_shard.py:345）。树外回归是自写脚本的 51 项检查：32 通过、19 未通过。官方 flagos-optest 两阶段未运行：公共接入未获授权。"
+  },
+  "performance": {
+    "metric": "none",
+    "metric_kind": "other",
+    "unit": "other",
+    "scope": "other",
+    "statistic": "none",
+    "direction": "minimize",
+    "warmup": null,
+    "samples": null,
+    "baseline_available": false,
+    "baseline_name": null,
+    "candidate_value": null,
+    "baseline_value": null,
+    "speedup": null,
+    "reduction_pct": null,
+    "baseline_device": null,
+    "candidate_device": "Iluvatar BI-V150 OAM（单卡，容器内逻辑 0）",
+    "notes": "本轮无任何计时（profile 0），speedup 为 null：无同卡 vLLM 参考实现可作 baseline，也不以 CPU 或不完整公开数值代替。候选延迟不作性能验收。字段仅满足 schema 必填。"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-r24-transcript",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r24-fp64-c2-boundary.md",
+      "sha256": "438b9fb98aad0cc8e30244d39de0708bb03e920e972811c4af236fb3690b9a69",
+      "read": true,
+      "available": true,
+      "note": "本轮主转录（383 行 + 附录 B）：D1/D2/D3 三类问题分开记录、C2 三处语义修订与三处实现修正、双参考与 pinned 断言、strided 造数自证与 CPU 复现、现场预检表、两份 diff、51 项逐项结果、首错 traceback 与回绕模型（三项吻合 / 10-17 / pad-truncate 未命中）、8 条覆盖不足项、reject 判读链、下一轮提案、保留与清理、产物哈希表。附录 B（round 25 追加更正，原始 §1–§11 与原始日志不变）：① regress_c2.py:608 用源 stride 重建输出期望 ⇒ pad/truncate 两项 FAIL 撤回归因（期望本身错布局；f64/min 1/29 维持）；② strided 归因措辞更正为「contiguous+view+cpu 一步三事、未定性」，不再写成「设备 as_strided 行为」"
+    },
+    {
+      "evidence_id": "ev-r24-public-hook",
+      "kind": "report_transcript",
+      "location_type": "repo_artifact",
+      "location": "evidence/iluvatar-gso-corex440-r24-public-hook-proposal.md",
+      "sha256": "fc219756ba67a514aa1a5772e5c404ccaf28d7ae9fb6da703f002519eb8fc2cd",
+      "read": true,
+      "available": true,
+      "note": "公共接入草案（155 行，未应用）：改为在 ops/batch_shard.py 末尾 6 行单点绑定的方案；含完整导入关系与成环检查、具体 hunk、6 个引用点的影响表、13 个后端的受影响面（除 iluvatar 外一律写未验证）、不用注册框架的三条理由、5 步回归计划、回退方法、明确不做的三件事与拒绝的接受标准"
+    },
+    {
+      "evidence_id": "ev-r24-candidate-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/candidate/src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py（本地证据档案，未入库）",
+      "sha256": "561f89f30e51c699a160b148b64555b4f987b76a91cf2d889e45510b6fa72749",
+      "read": true,
+      "available": true,
+      "note": "C2 源文件 406 行 / 16,316 B，与设备端 A1 阶段自报的 sha256 及远端 git 工作树文件逐字节一致。C1（297 行，13cc1c79…）与 round 23 的失败记录原样保留"
+    },
+    {
+      "evidence_id": "ev-r24-diff-vs-c1",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/c2_vs_c1.diff（本地证据档案，未入库）",
+      "sha256": "d879db0aedc2b10265233c86efacff68914ef78bf8c562f996d26438f2f63e21",
+      "read": true,
+      "available": true,
+      "note": "708 行 / 29,170 B，git diff HEAD：相对 C1 提交 12e1599…，406 insertions / 297 deletions（整文件重写而非增量补丁）"
+    },
+    {
+      "evidence_id": "ev-r24-diff-vs-base",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/c2_vs_base.diff（本地证据档案，未入库）",
+      "sha256": "5b7f67d34e609784e11582c440109c5b7d544714758efd1e5f9764d154d6a78a",
+      "read": true,
+      "available": true,
+      "note": "412 行 / 17,008 B，git diff 117c053：相对基线净效果为新增 1 文件 406 行、无删除，无其他路径改动"
+    },
+    {
+      "evidence_id": "ev-r24-regress-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/regress_c2.log（本地证据档案，未入库）",
+      "sha256": "de44c94b25b87947b5f179af3d27e3eb21d560ae6978f8a1bb0c0c3885a62a9b",
+      "read": true,
+      "available": true,
+      "note": "20,119 B：进程号自报、A1–A5 CPU 自检、B1 绑定证据、51 项逐项结果、汇总（OK=32 FAIL=19）、首错 traceback（benchmark/f64/min → check_case）、首处位型不一致（got=0x75000000 want=0x00000001 共 17 处）、耗时 15.5 s 与设备进程数 1"
+    },
+    {
+      "evidence_id": "ev-r24-regress-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/regress_c2.py（本地证据档案，未入库）",
+      "sha256": "a635b3ff788aea7fb38c4a9e8c42e05ddf977fa9d059fa987c94d905dfb08990",
+      "read": true,
+      "available": true,
+      "note": "37,320 B：A1 语法 / A2 双参考 / A3 布局语义 / A4 适配器定位 / A5 向量化参考背书 + 设备侧 B0–B2 用例集（调优契约、n1k1c1、specials、PACK_RANK、空输入与 strided、512×4×1025、dtype 委托、真实 benchmark 三件套），判据 rtol=0/atol=0/equal_nan=True 且比较整块 storage（含尾部 17 哨兵与行 padding）。一处已知过期注释（dtype 用例里写「调优入口在本后端不可用」）为 round 23 错误推断的残留，实测 tuned=9、调优入口可用，脚本按归档哈希保持原样未改"
+    },
+    {
+      "evidence_id": "ev-r24-cpu-ref",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/cpu_ref_f64_to_f32.py（本地证据档案，未入库）",
+      "sha256": "902e9d371524e2f3c7e93daac09ceb9c2491f063a7d14dd04746dd967f5e4679",
+      "read": true,
+      "available": true,
+      "note": "14,481 B：struct（C 实现 RNE）/ Fraction（精确 RNE）两条独立参考 + kernel_model（只作被测对象）、59 样本 12 类、10 条 pinned 断言、padding 断言"
+    },
+    {
+      "evidence_id": "ev-r24-hypo-src",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/hypo_cpu.py（本地证据档案，未入库）",
+      "sha256": "af5b724891759987c9e6012ca0864b52b1b37a6a58ab87005404ca29e3eef1dc",
+      "read": true,
+      "available": true,
+      "note": "6,440 B 纯 CPU 归因：strided 造数复现（diag_strided）+ 次正规区指数 8 位回绕模型（wrap_model），不分配任何设备张量"
+    },
+    {
+      "evidence_id": "ev-r24-hypo-log",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/hypo_cpu.log（本地证据档案，未入库）",
+      "sha256": "dd220d0e93f8075f6f3956d66f78cf50742047e2da7555656e8f0bbe2ed3266a",
+      "read": true,
+      "available": true,
+      "note": "1,907 B：strided 自证 equal=True（三项）；min 1 处 @idx7；specials 10 处（首处 idx7）；pad 1 处 @13；truncate 3 处 @9/10/21"
+    },
+    {
+      "evidence_id": "ev-r24-run-sh",
+      "kind": "raw_log",
+      "location_type": "controlled_store",
+      "location": "受控归档 round24/run.sh（本地证据档案，未入库）",
+      "sha256": "2c1004cd177cdc2ac659bc2c468f31bf513126c27ec328976a1f58e14513ab3e",
+      "read": true,
+      "available": true,
+      "note": "470 B：打印宿主与镜像、记录 START/END、timeout --kill-after=5s 600s、PIPESTATUS 记 rc、tee 落日志"
+    }
+  ],
+  "frozen_violations": [],
+  "decision": {
+    "outcome": "reject",
+    "reason": "特殊值这一半成立、有限值这一半不成立，按本轮标准不满足「所有有效检查通过且 strided 覆盖成立」，故不保留 C2。成立的部分：n=k=c=1（round 23 的原始失败形状）上 0xBFE5DCF6E0000000 / -0 / +Inf / -Inf / NaN 全部 probs=OK，n1k1c1 的调优入口也 OK；调优契约未破（公共实现 f32 与 C2 委托 f32 的正常入口都可用，best=BLOCK_ROWS:1, WARPS:1；specials 的调优入口下 tuner 自行选中 BLOCK_ROWS:32, WARPS:4 并应用）；f16/bf16/f32 委托与公共实现逐位一致；适配器定位 7/7（位置 where=6、关键字 where='src_logprobs_ptr'、冲突 TypeError、别处 f64 ValueError、非 f64 委托 hit=None）。不成立的部分：19 项失败指纹一致为 ids=OK / probs=FAIL / 输入不变=True，即只错窄化数值、不错索引布局与输入；首错 specials/n4k3c8/ragged 的 idx=7 got=0x75000000 want=0x00000001（2^-149 被写成 2^107，指数域 0xEA = (-149+127) & 0xFF），benchmark/f64/min 经真实 make_case/run_candidate/check_case 报 Mismatched 1/29、Greatest absolute difference 1.6225927682921336e+32 = 2^107 @ index (7,)。CPU 侧的「次正规区指数 8 位回绕」模型在这条用例上处数、下标、幅度三项全中，在 specials 上首处完全命中但只解释 10/17，pad/truncate 未命中——即剩余失败可以归到有限值窄化这一条路径上，且至少有 7 处（以及 pad/truncate 的首错）未逐一定性。这不是 C2 引入的偏差：C2 想绕开的特殊值全部翻正，失败集中在用户本轮明确允许沿用、且明确禁止顺手升级的那条转换路径。另有两条独立的覆盖缺口：① strided 覆盖未成立——CPU 复现证明造数逻辑正确（equal=True），设备侧 as_strided 视图回读 storage=True/view=False，属设备行为而非候选缺陷，但按标准仍堵住保留；② 60/60 只是覆盖度不是通过度，承载临界位型的 specials/全临界位型三个 BLOCK_ROWS 用例整体 FAIL，且不允许重跑设备，无法给出逐位型清单。按停止条件不修 C2、不加候选、不重跑设备：C2 以 561f89f3… 原样归档，C1 提交 12e1599… 保留。公共接入只提交单点绑定草案（未应用）。"
+  },
+  "verification": {
+    "correctness": "fail",
+    "performance": "not_evaluated",
+    "scope": "within",
+    "notes": "correctness=fail：51 项树外检查 19 项未通过（16 项窄化数值 + 3 项 strided 造数自证），候选不能宣称满足有限值位精确契约，算子整体仍不可用。performance=not_evaluated：profile 0、无计时、speedup null。scope=within：改动只有 src/flaggems_vllm/runtime/backend/_iluvatar/private_kernels.py 一个文件（implementation_paths 已列），未改公共 ops 的其他文件、tests/、benchmark/、reference/、conftest、公共分派、CI、依赖清单、驱动与安装版编译器；诊断、CPU 参考与回归脚本全部在源码树外（<RUN_DIR_R24>）；C2 为未提交改动，git status 仅 1 行；GitHub 未上传、未推送、未开 PR；round 23 的旧日志未被覆盖。"
+  },
+  "provenance": {
+    "origin": "本机 2026-11-30 在 BI-V150 / COREX 4.4.0 上的一个设备进程内完成：树外回归 51 项 + 命中证据（绑定级）；随后在同一容器内跑一次纯 CPU 归因（不分配设备张量）。候选在独立 worktree /…/repos/FG-vllm-cand-r5、分支 cand/iluvatar-fp64-pack-logprobs 上，C1 提交 12e1599… 未动，C2 以未提交改动存在，未推送。",
+    "original_evidence_reviewed": true,
+    "notes": "started_at 取本轮设备执行的开始时间（15:27Z ≈ 23:27 +08:00）。本轮不产生公共 commit：主工作树与 117c053 基线树均 0 行改动（候选工作树 1 行即 C2 本身）。三处自我修正据实记录：① 早前基于 _iluvatar/tune_configs.yaml 的 grep 推断「pack_logprobs 空表、调优入口不可用」被实机推翻（tuned=9 条候选），回归脚本据此把调优契约改成「先测基线再判 C2」，但脚本内一条注释仍保留旧推断、未改动（脚本按归档哈希保持原样）；② C2 最初用裸 tl.arange 代替公共 _request_tile，发现 USE_LAYOUT 分支是公共契约后改为逐字复制；③ NEG_INF_F32_BITS 曾做成 tl.constexpr，存在分支被推导成 int64 的风险，改为 kernel 内内联字面量。另：两次只读冒烟（smoke_import.py / smoke_adapter.py）的 stdout 只留在会话记录里、未落盘归档，故 tuned=9 在本记录中只作为会话级证据引用，不作为归档日志；smoke 脚本本身已归档并标注作废。round 25 追加更正（2026-11-30，离线读实际文件后，原始日志与本记录的原始判定不变，本条为补记）：① regress_c2.py:608 重建输出期望时误用源 stride（case.args[7]），pad（src_width=c-3）与 truncate（src_width=c+5）两项的期望本身是错布局 ⇒ 这两项 FAIL 撤回归因（dense 下 f64/min 的源/输出 stride 巧合相等，1/29 @ (7,) 维持真实窄化失败）；19 项中撤 2 项、归因维持 17 项，reject 判定不受影响；pad 首错 nan at (12,) 与 truncate 首错 (33,)（哨兵区 24..40）在错布局期望下无法解读，留待修正脚本重测。② strided 自证失败一步穿过 FP64 contiguous 复制 + dtype 重解释 + typed D2H 三件事（regress_c2.py:148-183 第 6 步），不能断言是 as_strided；更正后表述为「组合路径、三件事未定性」。修正验证：expected_block_r25.py 用 out_view 自身元数据重建整块期望 5 用例与 make_case 原样语义一致、10/10 扰动全检出。详见 evidence/iluvatar-gso-corex440-r24-fp64-c2-boundary.md 附录 B 与 round25/RESULT_c3_offline.md。"
+  }
+}
