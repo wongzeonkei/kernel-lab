@@ -7,7 +7,13 @@
 约定
 ----
 * 输出里**不含生成时间**，同样输入必然得到逐字节相同的输出，便于 `--check` 在 CI 中比对。
-* 合成（synthetic）记录单独成节，不进入真实成果统计。
+* 合成（synthetic）记录单独成节，不进入任何成果统计。
+* 历史转述（historical_report）与真实执行（actual）分节展示、分开计数：
+  转述材料的数字不是本仓库跑出来的，混在一起就等于把别人的报告算成本轮成果。
+* `kind` / `status` / `record_class` 三个维度分别展示，互不推导。
+  `status: done` 只表示这一轮收尾，**不**被渲染成“适配成功”“优化成功”；
+  唯一的验收口径是 `verification` 的 `correctness` / `performance` / `scope` 三个字段。
+  本脚本不汇总“成功数”——现有字段不足以机器判定验收，硬凑一个数只会制造假信号。
 * 本脚本只读记录、不执行记录中的任何命令。
 """
 
@@ -42,6 +48,12 @@ OUTCOME_LABEL = {
 }
 CORRECT_LABEL = {"pass": "通过", "fail": "未通过", "not_run": "未执行"}
 PERF_LABEL = {"accepted": "验收通过", "rejected": "未验收", "not_evaluated": "未评估"}
+SCOPE_LABEL = {"within": "范围内", "exceeded": "超出范围", "not_checked": "未核对"}
+KIND_LABEL = {
+    "adaptation": "适配",
+    "optimization": "优化",
+    "workflow_drill": "流程演练",
+}
 STATUS_LABEL = {
     "planned": "计划中",
     "in_progress": "进行中",
@@ -125,6 +137,7 @@ def build() -> dict[str, Any]:
                 "latest_reason": decision.get("reason"),
                 "correctness": verification.get("correctness"),
                 "performance": verification.get("performance"),
+                "scope": verification.get("scope"),
                 "speedup": perf.get("speedup"),
                 "blocked_by": list(task.get("blocked_by") or []),
                 "next_step": task.get("next_step"),
@@ -132,18 +145,25 @@ def build() -> dict[str, Any]:
             }
         )
 
-    actual = [r for r in task_rows if r["record_class"] != "synthetic"]
+    actual = [r for r in task_rows if r["record_class"] == "actual"]
+    historical = [r for r in task_rows if r["record_class"] == "historical_report"]
     synthetic = [r for r in task_rows if r["record_class"] == "synthetic"]
+    # 非合成 = 实际执行 + 历史转述。多后端视图与证据入口按这个口径聚合。
+    non_synthetic = [r for r in task_rows if r["record_class"] != "synthetic"]
 
     # 同一算子的多后端视图
     by_operator: dict[str, list[dict[str, Any]]] = {}
-    for row in actual:
+    for row in non_synthetic:
         by_operator.setdefault(str(row["operator"]), []).append(row)
 
     return {
         "stats": {
             "tasks_total": len(task_rows),
-            "tasks_real": len(actual),
+            # tasks_real 保留为“非合成任务”的合计，供既有消费方使用；
+            # actual 与 historical 必须分开看，不能合并成一个成果数。
+            "tasks_real": len(non_synthetic),
+            "tasks_actual": len(actual),
+            "tasks_historical": len(historical),
             "tasks_synthetic": len(synthetic),
             "runs_total": len(all_runs),
             "runs_actual": sum(1 for r in all_runs if r.get("record_class") == "actual"),
@@ -164,6 +184,55 @@ def _esc(value: Any) -> str:
     return text
 
 
+def _acceptance(row: dict[str, Any]) -> str:
+    """把三个独立维度拼成一句可读的验收摘要（只展示，不判定）。
+
+    顺序固定为 正确性 / 性能 / 范围，缺字段写“—”。
+    三项分别对应 run.verification 的同名子字段，互不顶替：
+    正确性通过不代表性能验收，性能验收也不代表改动范围受控。
+    脚本不在此生成“成功 / 失败”字样，因为现有字段不足以机器判定验收。
+    """
+    return " / ".join(
+        (
+            CORRECT_LABEL.get(row.get("correctness"), "—"),
+            PERF_LABEL.get(row.get("performance"), "—"),
+            SCOPE_LABEL.get(row.get("scope"), "—"),
+        )
+    )
+
+
+TASK_TABLE_HEADER = (
+    "| 任务 | 算子 | 后端 / 卡型 | 类型 | 证据类别 | 状态 | 轮次 | 最新决策 | "
+    "验收摘要（正确性 / 性能 / 范围） | 下一步 |"
+)
+TASK_TABLE_DIVIDER = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+
+
+def _task_table_lines(rows: list[dict[str, Any]]) -> list[str]:
+    out = [TASK_TABLE_HEADER, TASK_TABLE_DIVIDER]
+    for t in rows:
+        decision = OUTCOME_LABEL.get(t["latest_decision"], "—")
+        if t["latest_decision"]:
+            decision = f"{decision}（R{t['latest_round']}）"
+        out.append(
+            "| `{tid}` | {op} | {backend} / {device} | {kind} | {cls} | {status} | {rounds} | "
+            "{decision} | {accept} | {next} |".format(
+                tid=_esc(t["task_id"]),
+                op=_esc(t["operator"]),
+                backend=_esc(t["backend"]),
+                device=_esc(t["device"]),
+                kind=KIND_LABEL.get(t["kind"], _esc(t["kind"])),
+                cls=CLASS_LABEL.get(t["record_class"], _esc(t["record_class"])),
+                status=STATUS_LABEL.get(t["status"], _esc(t["status"])),
+                rounds=t["rounds"],
+                decision=_esc(decision),
+                accept=_esc(_acceptance(t)),
+                next=_esc(t["next_step"]),
+            )
+        )
+    return out
+
+
 def render_md(index: dict[str, Any]) -> str:
     stats = index["stats"]
     lines: list[str] = []
@@ -175,50 +244,57 @@ def render_md(index: dict[str, Any]) -> str:
     add("> 命令：`python scripts/build_index.py`（`--check` 仅比对不写盘）。")
     add("")
 
+    non_synthetic = [t for t in index["tasks"] if t["record_class"] != "synthetic"]
+    actual_rows = [t for t in index["tasks"] if t["record_class"] == "actual"]
+    historical_rows = [t for t in index["tasks"] if t["record_class"] == "historical_report"]
+
     add("## 统计")
     add("")
     add("| 项 | 数量 |")
     add("| --- | --- |")
     add(f"| 任务总数 | {stats['tasks_total']} |")
-    add(f"| 其中真实/历史任务 | {stats['tasks_real']} |")
-    add(f"| 其中合成示例任务（不计入成果） | {stats['tasks_synthetic']} |")
+    add(f"| 其中实际执行任务（actual） | {stats['tasks_actual']} |")
+    add(f"| 其中历史转述任务（historical_report，不计入实际执行成果） | {stats['tasks_historical']} |")
+    add(f"| 其中合成示例任务（synthetic，不计入成果） | {stats['tasks_synthetic']} |")
     add(f"| 实验记录总数 | {stats['runs_total']} |")
-    add(f"| 真实执行记录 | {stats['runs_actual']} |")
+    add(f"| 实际执行记录 | {stats['runs_actual']} |")
     add(f"| 历史转述记录 | {stats['runs_historical']} |")
     add(f"| 合成示例记录 | {stats['runs_synthetic']} |")
     add("")
-
-    add("## 任务总览")
+    add(
+        "这里**没有**“适配成功数”“优化成功数”两行，是刻意的："
+        "`kind`、`status`、`verification` 是三个独立维度，"
+        "把 `status: done` 折算成一次成功，等于用“任务收尾”冒充“验收通过”。"
+    )
     add("")
-    real = [t for t in index["tasks"] if t["record_class"] != "synthetic"]
-    if not real:
-        add("_暂无真实/历史任务。_")
+
+    add("## 任务总览（实际执行）")
+    add("")
+    add(
+        "> `类型` 是工作类型：适配 = `adaptation`（能不能在指定后端跑对），"
+        "优化 = `optimization`（相对固定基线能快多少），流程演练 = `workflow_drill`（只验工具链）。"
+    )
+    add("> `状态` 是这一轮进展，不是验收结论；`status: done` 只表示收尾。")
+    add("> `验收摘要` 三项独立，任一项成立都不代表其余成立。")
+    add("")
+    if not actual_rows:
+        add("_暂无实际执行任务。_")
     else:
-        add(
-            "| 任务 | 算子 | 后端 / 卡型 | 类型 | 证据类别 | 状态 | 轮次 | 最新决策 | 正确性 | 性能 | 下一步 |"
-        )
-        add("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-        for t in real:
-            decision = OUTCOME_LABEL.get(t["latest_decision"], "—")
-            if t["latest_decision"]:
-                decision = f"{decision}（R{t['latest_round']}）"
-            add(
-                "| `{tid}` | {op} | {backend} / {device} | {kind} | {cls} | {status} | {rounds} | "
-                "{decision} | {corr} | {perf} | {next} |".format(
-                    tid=_esc(t["task_id"]),
-                    op=_esc(t["operator"]),
-                    backend=_esc(t["backend"]),
-                    device=_esc(t["device"]),
-                    kind=_esc(t["kind"]),
-                    cls=CLASS_LABEL.get(t["record_class"], _esc(t["record_class"])),
-                    status=STATUS_LABEL.get(t["status"], _esc(t["status"])),
-                    rounds=t["rounds"],
-                    decision=_esc(decision),
-                    corr=CORRECT_LABEL.get(t["correctness"], "—"),
-                    perf=PERF_LABEL.get(t["performance"], "—"),
-                    next=_esc(t["next_step"]),
-                )
-            )
+        lines.extend(_task_table_lines(actual_rows))
+    add("")
+
+    add("## 历史转述任务（不计入实际执行成果）")
+    add("")
+    add(
+        "> 这些任务的原始材料由别人或早先跑出，本仓库只做转述与复核登记。"
+        "它们可以有自己的结论，但**不进入**实际执行成果统计，"
+        "也不能当作本轮的设备证据或性能证据。"
+    )
+    add("")
+    if not historical_rows:
+        add("_暂无历史转述任务。_")
+    else:
+        lines.extend(_task_table_lines(historical_rows))
     add("")
 
     add("## 同一算子的多后端视图")
@@ -240,7 +316,7 @@ def render_md(index: dict[str, Any]) -> str:
     add("## 阻塞与停止")
     add("")
     blockers: list[str] = []
-    for t in real:
+    for t in non_synthetic:
         for item in t["blocked_by"]:
             blockers.append(f"- `{t['task_id']}`：{item}")
         if t["latest_decision"] == "blocked" and t["latest_reason"]:
@@ -254,7 +330,7 @@ def render_md(index: dict[str, Any]) -> str:
     add("## 证据入口")
     add("")
     any_ev = False
-    for t in real:
+    for t in non_synthetic:
         if not t["evidence"]:
             continue
         any_ev = True
@@ -288,29 +364,35 @@ def render_md(index: dict[str, Any]) -> str:
             "以下记录仅用于离线测试与格式演示。它们的“通过”**不代表**任何真实适配或优化成果。"
         )
         add("")
-        add("| 任务 | 算子 | 后端 / 卡型 | 轮次 | 最新决策 | 正确性 | 性能 |")
+        add("| 任务 | 算子 | 后端 / 卡型 | 类型 | 轮次 | 最新决策 | 验收摘要（正确性 / 性能 / 范围） |")
         add("| --- | --- | --- | --- | --- | --- | --- |")
         for t in synthetic:
             add(
-                "| `{tid}` | {op} | {backend} / {device} | {rounds} | {decision} | {corr} | {perf} |".format(
+                "| `{tid}` | {op} | {backend} / {device} | {kind} | {rounds} | {decision} | {accept} |".format(
                     tid=_esc(t["task_id"]),
                     op=_esc(t["operator"]),
                     backend=_esc(t["backend"]),
                     device=_esc(t["device"]),
+                    kind=KIND_LABEL.get(t["kind"], _esc(t["kind"])),
                     rounds=t["rounds"],
                     decision=OUTCOME_LABEL.get(t["latest_decision"], "—"),
-                    corr=CORRECT_LABEL.get(t["correctness"], "—"),
-                    perf=PERF_LABEL.get(t["performance"], "—"),
+                    accept=_esc(_acceptance(t)),
                 )
             )
     add("")
 
     add("## 读法")
     add("")
+    add("- **类型 / 状态 / 证据类别** 是三个独立维度，见 `docs/workflow.md` §2.2。")
+    add("  `类型` 是工作类型，`状态` 是这一轮进展，`证据类别` 是材料从哪来。")
+    add("  `status: done` 只表示这一轮收尾，**不**等于适配成功、优化成功或验收通过。")
     add("- **正确性 / 性能 / 范围** 是三个独立字段，任一为“通过”都不代表其余通过。")
+    add("- **优化任务未达目标**是合法收尾：可能出现 `状态 已完成` 配 `性能 未验收`。")
+    add("  那表示“用证据停下”，不表示“优化成功”，也不表示“优化失败”。")
     add("- **CI 绿色** 只代表记录与工具检查通过，不代表任何硬件验收。")
-    add("- **历史转述**标记的记录，其原始证据可能未复核，数字不作为本轮实测。")
-    add("- 未执行写 `null`，不写 `0`。")
+    add("- **历史转述**记录的数字不是本仓库跑出来的，只作材料引用，不作本轮实测。")
+    add("- **真实执行**记录也不自动等于验收通过：仍要看 `验收摘要` 三项是否齐全。")
+    add("- 未执行写 `null`，不写 `0`；缺失的退出码保持未知，不补 `0`。")
     add("")
 
     return "\n".join(lines)
@@ -354,8 +436,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.quiet:
         print(f"已生成 {INDEX_MD.relative_to(REPO_ROOT)} 与 {INDEX_JSON.relative_to(REPO_ROOT)}")
         print(
-            "  任务 {tasks_total} 条（真实/历史 {tasks_real}，合成 {tasks_synthetic}），"
-            "实验记录 {runs_total} 条".format(**index["stats"])
+            "  任务 {tasks_total} 条（实际执行 {tasks_actual}，历史转述 {tasks_historical}，"
+            "合成 {tasks_synthetic}），实验记录 {runs_total} 条".format(**index["stats"])
         )
     return 0
 
